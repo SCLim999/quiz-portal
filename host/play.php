@@ -1,0 +1,30 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+
+require_admin('../admin/login.php');
+$pdo = get_pdo();
+$gameId = (int) ($_GET['game'] ?? 0);
+
+$stmt = $pdo->prepare('SELECT g.*, q.title FROM games g JOIN quizzes q ON q.id = g.quiz_id WHERE g.id = ?');
+$stmt->execute([$gameId]);
+$game = $stmt->fetch();
+if (!$game) {
+    http_response_code(404);
+    die('Game not found.');
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hosting: <?= htmlspecialchars($game['title']) ?> — Quiz Portal</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="host-page">
+<div id="app" data-game-id="<?= $gameId ?>" data-quiz-title="<?= htmlspecialchars($game['title']) ?>">
+  <p class="status-msg">Loading…</p>
+</div>
+<script src="../assets/host.js"></script>
+</body>
+</html>
