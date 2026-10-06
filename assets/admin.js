@@ -128,7 +128,7 @@
       const row = btn.closest('.quiz-row');
       const quizId = row.dataset.quizId;
       const title = row.querySelector('.title').textContent;
-      if (!window.confirm('Delete "' + title + '"? This also deletes any games and scores for it.')) return;
+      if (!window.confirm('Delete "' + title + '"? This also deletes its game history and scores.')) return;
 
       fetch('../api/quiz_delete.php', {
         method: 'POST',

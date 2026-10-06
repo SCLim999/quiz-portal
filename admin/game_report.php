@@ -1,0 +1,130 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+
+$admin = require_admin();
+$pdo = get_pdo();
+
+$gameId = (int) ($_GET['id'] ?? 0);
+$stmt = $pdo->prepare('SELECT g.*, q.title FROM games g JOIN quizzes q ON q.id = g.quiz_id WHERE g.id = ?');
+$stmt->execute([$gameId]);
+$game = $stmt->fetch();
+if (!$game) {
+    http_response_code(404);
+    die('Game not found.');
+}
+
+$stmt = $pdo->prepare(
+    'SELECT p.id, p.nickname, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
+     FROM players p LEFT JOIN answers a ON a.player_id = p.id
+     WHERE p.game_id = ? GROUP BY p.id ORDER BY p.score DESC, p.id ASC'
+);
+$stmt->execute([$gameId]);
+$players = $stmt->fetchAll();
+
+$stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_index');
+$stmt->execute([$game['quiz_id']]);
+$questions = $stmt->fetchAll();
+
+$stmt = $pdo->prepare('SELECT question_id, selected_option, COUNT(*) AS cnt FROM answers WHERE game_id = ? GROUP BY question_id, selected_option');
+$stmt->execute([$gameId]);
+$dist = [];
+foreach ($stmt->fetchAll() as $row) {
+    $dist[(int) $row['question_id']][$row['selected_option']] = (int) $row['cnt'];
+}
+
+$playerCount = count($players);
+$scores = array_column($players, 'score');
+$topScore = $scores ? max($scores) : 0;
+$avgScore = $scores ? array_sum($scores) / count($scores) : 0;
+$totalAnswers = array_sum(array_column($players, 'answered'));
+$totalCorrect = array_sum(array_column($players, 'correct'));
+$accuracy = $totalAnswers > 0 ? round($totalCorrect / $totalAnswers * 100) : null;
+$statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal' => 'In progress', 'leaderboard' => 'In progress', 'ended' => 'Finished'];
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game report — Quiz Portal</title>
+<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">Quiz Portal</span>
+  <div>
+    <a href="history.php">&larr; History</a>
+    <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
+  </div>
+</div>
+<div class="container wide">
+  <div class="list-header">
+    <div>
+      <h1><?= htmlspecialchars($game['title']) ?></h1>
+      <p class="muted-left">Code <?= htmlspecialchars($game['pin']) ?> &middot; <?= htmlspecialchars(date('d M Y, H:i', strtotime($game['created_at']))) ?> &middot; <?= $statusLabels[$game['status']] ?></p>
+    </div>
+    <?php if ($playerCount): ?><a href="game_export.php?id=<?= $gameId ?>" class="btn btn-secondary">Download CSV</a><?php endif; ?>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-num"><?= $playerCount ?></div><div class="stat-label">Players</div></div>
+    <div class="stat-card"><div class="stat-num"><?= (int) $topScore ?></div><div class="stat-label">Highest score<?= $players ? '<br><small>' . htmlspecialchars($players[0]['nickname']) . '</small>' : '' ?></div></div>
+    <div class="stat-card"><div class="stat-num"><?= (int) round($avgScore) ?></div><div class="stat-label">Average score</div></div>
+    <div class="stat-card"><div class="stat-num"><?= $accuracy !== null ? $accuracy . '%' : '–' ?></div><div class="stat-label">Answers correct</div></div>
+  </div>
+
+  <h2>Players</h2>
+  <?php if (!$players): ?>
+    <p class="empty-state">Nobody joined this game.</p>
+  <?php else: ?>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th class="num">Rank</th><th>Nickname</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Answered</th><th class="num">Avg. answer time</th></tr></thead>
+        <tbody>
+        <?php foreach ($players as $i => $p): ?>
+          <tr>
+            <td class="num"><?= $i + 1 ?></td>
+            <td><?= htmlspecialchars($p['nickname']) ?></td>
+            <td class="num"><?= (int) $p['score'] ?></td>
+            <td class="num"><?= (int) $p['correct'] ?></td>
+            <td class="num"><?= (int) $p['answered'] ?></td>
+            <td class="num"><?= $p['avg_ms'] !== null ? number_format((float) $p['avg_ms'] / 1000, 1) . ' s' : '–' ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php endif; ?>
+
+  <h2>Questions</h2>
+  <?php if (!$questions): ?>
+    <p class="empty-state">The questions for this quiz are no longer available.</p>
+  <?php else: ?>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th class="num">#</th><th>Question</th><th class="num">Answered</th><th class="num">Correct</th><th>Answers (A / B / C / D)</th></tr></thead>
+        <tbody>
+        <?php foreach ($questions as $n => $q):
+            $d = $dist[(int) $q['id']] ?? [];
+            $answered = array_sum($d);
+            $right = $d[$q['correct_option']] ?? 0;
+            ?>
+          <tr>
+            <td class="num"><?= $n + 1 ?></td>
+            <td><?= nl2br(htmlspecialchars($q['question_text'])) ?></td>
+            <td class="num"><?= $answered ?></td>
+            <td class="num"><?= $answered > 0 ? round($right / $answered * 100) . '%' : '–' ?></td>
+            <td class="dist-cell">
+              <?php foreach (['a', 'b', 'c', 'd'] as $L): ?>
+                <span class="dist-item opt-<?= $L ?><?= $q['correct_option'] === $L ? ' is-correct' : '' ?>" title="<?= htmlspecialchars($q['option_' . $L]) ?>"><?= strtoupper($L) ?>: <?= $d[$L] ?? 0 ?><?= $q['correct_option'] === $L ? ' ✓' : '' ?></span>
+              <?php endforeach; ?>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php endif; ?>
+</div>
+</body>
+</html>

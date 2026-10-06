@@ -21,6 +21,7 @@ $quizzes = $pdo->query(
   <span class="brand">Quiz Portal</span>
   <div>
     <a href="../admin/dashboard.php">Dashboard</a>
+    <a href="../admin/history.php">History</a>
     <a href="../admin/logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
   </div>
 </div>
