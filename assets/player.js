@@ -48,6 +48,14 @@
     let html = '';
     const me = state.me || {};
 
+    if (state.error || !state.status) {
+      app.innerHTML =
+        '<div class="big-result wrong">Game not available</div>' +
+        '<p class="status-msg">' + escapeHtml(state.error || 'Something went wrong.') + '</p>' +
+        '<a href="leave.php" class="btn">Join another game</a>';
+      return;
+    }
+
     if (state.status === 'lobby') {
       html =
         '<div class="pin-display"><div class="label">You\'re in!</div><div class="pin-code" style="font-size:1.8rem;">' + escapeHtml(me.nickname || '') + '</div></div>' +
@@ -104,7 +112,8 @@
       html =
         '<h1>Game over!</h1>' +
         '<div class="big-result correct">Final score: ' + (me.score || 0) + '</div>' +
-        '<div class="points-gained">Final rank: #' + (myRank >= 0 ? myRank + 1 : '-') + '</div>';
+        '<div class="points-gained">Final rank: #' + (myRank >= 0 ? myRank + 1 : '-') + '</div>' +
+        '<p style="margin-top:28px;"><a href="leave.php" class="btn">Join another game</a></p>';
     }
 
     app.innerHTML = html;

@@ -1,11 +1,20 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 
-if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
-    header('Location: play.php');
-    exit;
-}
 $prefillPin = substr(preg_replace('/\D/', '', (string) ($_GET['pin'] ?? '')), 0, 6);
+
+if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
+    $stmt = get_pdo()->prepare('SELECT pin, status FROM games WHERE id = ?');
+    $stmt->execute([(int) $_SESSION['player_game_id']]);
+    $current = $stmt->fetch();
+    $stillActive = $current && $current['status'] !== 'ended';
+
+    if ($stillActive && ($prefillPin === '' || $prefillPin === $current['pin'])) {
+        header('Location: play.php');
+        exit;
+    }
+    unset($_SESSION['player_id'], $_SESSION['player_game_id']);
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
