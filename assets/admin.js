@@ -140,4 +140,77 @@
         .catch(function () { window.alert('Failed to delete quiz.'); });
     });
   });
+
+  // ── Question source: link / re-sync / unlink / generate (admin/dashboard.php) ──
+  const sourceStatus = document.getElementById('source-status');
+
+  function postJson(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    }).then(function (r) {
+      return r.json().then(function (data) {
+        if (!r.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      });
+    });
+  }
+
+  function runSourceAction(btn, busyText, request, onDone) {
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = busyText;
+    sourceStatus.className = '';
+    sourceStatus.textContent = '';
+    request()
+      .then(onDone)
+      .catch(function (err) {
+        sourceStatus.className = 'error';
+        sourceStatus.textContent = err.message;
+        btn.disabled = false;
+        btn.textContent = original;
+      });
+  }
+
+  function linkSource(btn, url) {
+    runSourceAction(btn, 'Reading course…', function () {
+      return postJson('../api/source_link.php', { url: url });
+    }, function () { window.location.reload(); });
+  }
+
+  const linkBtn = document.getElementById('source-link-btn');
+  if (linkBtn) {
+    linkBtn.addEventListener('click', function () {
+      linkSource(linkBtn, document.getElementById('source-url').value);
+    });
+  }
+
+  const relinkBtn = document.getElementById('source-relink-btn');
+  if (relinkBtn) {
+    relinkBtn.addEventListener('click', function () { linkSource(relinkBtn, relinkBtn.dataset.url); });
+  }
+
+  const unlinkBtn = document.getElementById('source-unlink-btn');
+  if (unlinkBtn) {
+    unlinkBtn.addEventListener('click', function () {
+      if (!window.confirm('Unlink this source? Quizzes already created from it are kept.')) return;
+      runSourceAction(unlinkBtn, 'Unlinking…', function () {
+        return postJson('../api/source_unlink.php');
+      }, function () { window.location.reload(); });
+    });
+  }
+
+  const generateBtn = document.getElementById('source-generate-btn');
+  if (generateBtn) {
+    generateBtn.addEventListener('click', function () {
+      runSourceAction(generateBtn, 'Generating…', function () {
+        return postJson('../api/source_generate.php', {
+          chapter: document.getElementById('gen-chapter').value,
+          count: parseInt(document.getElementById('gen-count').value, 10) || 10,
+          time_limit: parseInt(document.getElementById('gen-time').value, 10) || 20,
+        });
+      }, function (data) { window.location.href = 'quiz_edit.php?id=' + data.quiz_id; });
+    });
+  }
 })();

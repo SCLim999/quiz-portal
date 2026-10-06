@@ -66,3 +66,8 @@ CREATE TABLE answers (
   FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
   UNIQUE KEY uniq_answer_per_question (player_id, question_id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE settings (
+  name VARCHAR(50) PRIMARY KEY,
+  value MEDIUMTEXT NOT NULL
+) ENGINE=InnoDB;
