@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^j/(\d{6})/?$ join.php?pin=$1 [L,QSA]

@@ -5,6 +5,7 @@ if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
     header('Location: play.php');
     exit;
 }
+$prefillPin = substr(preg_replace('/\D/', '', (string) ($_GET['pin'] ?? '')), 0, 6);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -19,9 +20,9 @@ if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
     <h1>Join a game</h1>
     <form id="join-form">
       <label for="pin">Game code</label>
-      <input type="text" id="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="off" required>
+      <input type="text" id="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="off" value="<?= htmlspecialchars($prefillPin) ?>" required>
       <label for="nickname">Nickname</label>
-      <input type="text" id="nickname" maxlength="30" autocomplete="off" required>
+      <input type="text" id="nickname" maxlength="30" autocomplete="off" required<?= strlen($prefillPin) === 6 ? ' autofocus' : '' ?>>
       <button type="submit" class="btn btn-block">Enter</button>
       <p id="join-error" class="error" style="display:none"></p>
     </form>

@@ -16,6 +16,26 @@
     return div.innerHTML;
   }
 
+  const joinCache = {};
+
+  function joinBlock(pin) {
+    if (!joinCache[pin]) {
+      const url = new URL('../j/' + pin, window.location.href).href;
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      joinCache[pin] = { url: url, svg: qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }) };
+    }
+    const j = joinCache[pin];
+    return (
+      '<div class="join-panel">' +
+      '<div class="join-qr">' + j.svg + '</div>' +
+      '<div class="join-text"><div class="label">Scan or go to</div>' +
+      '<a class="join-url" href="' + escapeHtml(j.url) + '" target="_blank" rel="noopener">' + escapeHtml(j.url.replace(/^https?:\/\//, '')) + '</a></div>' +
+      '</div>'
+    );
+  }
+
   function advanceBtn(label) {
     return '<button type="button" id="advance-btn" class="btn">' + label + '</button>';
   }
@@ -28,6 +48,7 @@
       html =
         '<h1>' + escapeHtml(quizTitle) + '</h1>' +
         '<div class="pin-display"><div class="label">Game code</div><div class="pin-code">' + state.pin + '</div></div>' +
+        joinBlock(state.pin) +
         '<p>' + players.length + ' player' + (players.length === 1 ? '' : 's') + ' joined</p>' +
         '<div class="player-chips">' +
         players.map(function (p) { return '<span class="player-chip">' + escapeHtml(p.nickname) + '</span>'; }).join('') +
