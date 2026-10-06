@@ -25,7 +25,7 @@ if (!$game) {
 <div id="app" data-game-id="<?= $gameId ?>" data-quiz-title="<?= htmlspecialchars($game['title']) ?>">
   <p class="status-msg">Loading…</p>
 </div>
-<script src="../assets/qrcode.js"></script>
-<script src="../assets/host.js"></script>
+<script src="../assets/qrcode.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/qrcode.js') ?>"></script>
+<script src="../assets/host.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/host.js') ?>"></script>
 </body>
 </html>

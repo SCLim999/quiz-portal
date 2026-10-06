@@ -21,15 +21,19 @@
   function joinBlock(pin) {
     if (!joinCache[pin]) {
       const url = new URL('../j/' + pin, window.location.href).href;
-      const qr = qrcode(0, 'M');
-      qr.addData(url);
-      qr.make();
-      joinCache[pin] = { url: url, svg: qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }) };
+      let svg = '';
+      try {
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+      } catch (e) { /* QR library missing: still show the link */ }
+      joinCache[pin] = { url: url, svg: svg };
     }
     const j = joinCache[pin];
     return (
       '<div class="join-panel">' +
-      '<div class="join-qr">' + j.svg + '</div>' +
+      (j.svg ? '<div class="join-qr">' + j.svg + '</div>' : '') +
       '<div class="join-text"><div class="label">Scan or go to</div>' +
       '<a class="join-url" href="' + escapeHtml(j.url) + '" target="_blank" rel="noopener">' + escapeHtml(j.url.replace(/^https?:\/\//, '')) + '</a></div>' +
       '</div>'
