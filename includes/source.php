@@ -61,6 +61,45 @@ function source_http_get(string $url): string
     return (string) $body;
 }
 
+/** Fetches several URLs at once; returns bodies keyed like $urls. */
+function source_http_get_many(array $urls): array
+{
+    $multi = curl_multi_init();
+    $handles = [];
+    foreach ($urls as $key => $url) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 40,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_USERAGENT => 'QuizPortal/1.0',
+        ]);
+        curl_multi_add_handle($multi, $ch);
+        $handles[$key] = $ch;
+    }
+    do {
+        $status = curl_multi_exec($multi, $running);
+        if ($running) {
+            curl_multi_select($multi, 1.0);
+        }
+    } while ($running && $status === CURLM_OK);
+
+    $out = [];
+    foreach ($handles as $key => $ch) {
+        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        if ($code !== 200) {
+            throw new RuntimeException("The source returned HTTP $code for {$urls[$key]}");
+        }
+        $out[$key] = (string) curl_multi_getcontent($ch);
+        curl_multi_remove_handle($multi, $ch);
+        curl_close($ch);
+    }
+    curl_multi_close($multi);
+    return $out;
+}
+
 // ---- Minimal JS object-literal reader (strings, numbers, booleans, arrays, objects) ----
 
 function js_skip_ws(string $s, int $i): int
@@ -319,9 +358,14 @@ function source_build_bank(string $baseUrl): array
     if (!preg_match_all("/from\s+'\.\/(chapter\d+)\.js'/", $index, $m)) {
         throw new RuntimeException('This address does not look like a supported course module.');
     }
+    $urls = [];
+    foreach ($m[1] as $n => $file) {
+        $urls[$n] = $content . $file . '.js';
+    }
+    $files = source_http_get_many($urls);
     $bank = [];
     foreach ($m[1] as $n => $file) {
-        $js = source_http_get($content . $file . '.js');
+        $js = $files[$n];
         $title = source_chapter_title($js, $file);
         $qs = source_extract_chapter($js);
         if ($qs) {

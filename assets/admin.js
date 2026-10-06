@@ -162,10 +162,11 @@
     btn.disabled = true;
     btn.textContent = busyText;
     sourceStatus.className = '';
-    sourceStatus.textContent = '';
+    sourceStatus.textContent = 'Working… this can take up to 30 seconds, please wait.';
     request()
       .then(onDone)
       .catch(function (err) {
+        if (err instanceof SyntaxError) err = new Error('The server sent an unexpected reply. Make sure api/source_link.php and includes/source.php are uploaded.');
         sourceStatus.className = 'error';
         sourceStatus.textContent = err.message;
         btn.disabled = false;

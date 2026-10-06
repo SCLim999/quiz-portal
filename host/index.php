@@ -14,7 +14,7 @@ $quizzes = $pdo->query(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Host a game — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
 </head>
 <body>
 <div class="topbar">

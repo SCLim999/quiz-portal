@@ -22,3 +22,8 @@ defined('DB_PASS') || define('DB_PASS', '');
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+function asset_v(string $rel): int
+{
+    return (int) @filemtime(__DIR__ . '/' . $rel);
+}

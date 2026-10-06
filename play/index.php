@@ -13,7 +13,7 @@ $prefillPin = substr(preg_replace('/\D/', '', (string) ($_GET['pin'] ?? '')), 0,
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Join a game — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
 </head>
 <body class="join-page">
   <div class="join-card">
@@ -27,6 +27,6 @@ $prefillPin = substr(preg_replace('/\D/', '', (string) ($_GET['pin'] ?? '')), 0,
       <p id="join-error" class="error" style="display:none"></p>
     </form>
   </div>
-  <script src="../assets/player.js"></script>
+  <script src="../assets/player.js?v=<?= asset_v('assets/player.js') ?>"></script>
 </body>
 </html>
