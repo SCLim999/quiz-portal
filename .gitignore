@@ -1,2 +1,5 @@
 # Local dev artifacts
 *.log
+
+# Server-specific database credentials
+config.local.php

@@ -1,0 +1,66 @@
+
+CREATE TABLE admins (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE quizzes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(150) NOT NULL,
+  created_by INT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE questions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT NOT NULL,
+  question_text VARCHAR(500) NOT NULL,
+  option_a VARCHAR(200) NOT NULL,
+  option_b VARCHAR(200) NOT NULL,
+  option_c VARCHAR(200) NOT NULL,
+  option_d VARCHAR(200) NOT NULL,
+  correct_option ENUM('a','b','c','d') NOT NULL,
+  time_limit_seconds INT NOT NULL DEFAULT 20,
+  order_index INT NOT NULL DEFAULT 0,
+  FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE games (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT NOT NULL,
+  pin CHAR(6) NOT NULL UNIQUE,
+  status ENUM('lobby','question','reveal','leaderboard','ended') NOT NULL DEFAULT 'lobby',
+  current_question_index INT NOT NULL DEFAULT -1,
+  question_started_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE players (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  game_id INT NOT NULL,
+  nickname VARCHAR(30) NOT NULL,
+  score INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,
+  UNIQUE KEY uniq_nickname_per_game (game_id, nickname)
+) ENGINE=InnoDB;
+
+CREATE TABLE answers (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  game_id INT NOT NULL,
+  player_id INT NOT NULL,
+  question_id INT NOT NULL,
+  selected_option ENUM('a','b','c','d') NOT NULL,
+  is_correct TINYINT(1) NOT NULL,
+  answer_time_ms INT NOT NULL,
+  points_awarded INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,
+  FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE,
+  FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
+  UNIQUE KEY uniq_answer_per_question (player_id, question_id)
+) ENGINE=InnoDB;
