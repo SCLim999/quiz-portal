@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../includes/source.php';
 
 $admin = require_admin();
@@ -24,26 +25,7 @@ $quizzes = $pdo->query(
      FROM quizzes q ORDER BY q.created_at DESC'
 )->fetchAll();
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
-</head>
-<body>
-<div class="topbar">
-  <span class="brand">Quiz Portal</span>
-  <div>
-    <a href="history.php">History</a>
-    <a href="students.php">Students</a>
-    <a href="change_password.php">Password</a>
-    <a href="../host/index.php">Host a Game</a>
-    <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
-  </div>
-</div>
-<div class="container">
+<?php admin_header('Dashboard', 'dashboard', false); ?>
   <div class="card source-card" id="source-card">
     <div class="source-head">
       <strong>Question source</strong>
@@ -111,7 +93,4 @@ $quizzes = $pdo->query(
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
-</div>
-<script src="../assets/admin.js?v=<?= asset_v('assets/admin.js') ?>"></script>
-</body>
-</html>
+<?php admin_footer(['admin.js']); ?>

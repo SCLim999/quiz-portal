@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/students.php';
+require_once __DIR__ . '/../includes/layout.php';
 
 $admin = require_admin();
 $pdo = get_pdo();
@@ -91,26 +92,7 @@ try {
     $students = [];
 }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Students — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
-</head>
-<body>
-<div class="topbar">
-  <span class="brand">Quiz Portal</span>
-  <div>
-    <a href="dashboard.php">Dashboard</a>
-    <a href="history.php">History</a>
-    <a href="../host/index.php">Host a Game</a>
-    <a href="change_password.php">Password</a>
-    <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
-  </div>
-</div>
-<div class="container wide">
+<?php admin_header('Students', 'students', true); ?>
   <h1>Students</h1>
 
   <?php if ($missingTable): ?>
@@ -161,6 +143,4 @@ try {
       </div>
     <?php endif; ?>
   <?php endif; ?>
-</div>
-</body>
-</html>
+<?php admin_footer(); ?>

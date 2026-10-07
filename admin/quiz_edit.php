@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/layout.php';
 
 require_admin();
 $pdo = get_pdo();
@@ -21,22 +22,7 @@ if ($quizId) {
     $questions = $stmt->fetchAll();
 }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= $quiz ? 'Edit quiz' : 'New quiz' ?> — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
-</head>
-<body>
-<div class="topbar">
-  <span class="brand">Quiz Portal</span>
-  <div>
-    <a href="dashboard.php">&larr; Dashboard</a>
-  </div>
-</div>
-<div class="container">
+<?php admin_header($quiz ? 'Edit quiz' : 'New quiz', 'dashboard', false); ?>
   <h1><?= $quiz ? 'Edit quiz' : 'New quiz' ?></h1>
   <?php if ($error = ($_GET['error'] ?? '')): ?><p class="error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
 
@@ -54,10 +40,7 @@ if ($quizId) {
     <a href="dashboard.php" class="btn btn-secondary">Cancel</a>
     <p id="save-status"></p>
   </form>
-</div>
 <script>
   window.__INITIAL_QUESTIONS__ = <?= json_encode($questions) ?>;
 </script>
-<script src="../assets/admin.js?v=<?= asset_v('assets/admin.js') ?>"></script>
-</body>
-</html>
+<?php admin_footer(['admin.js']); ?>

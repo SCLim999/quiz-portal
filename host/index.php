@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/layout.php';
 
 $admin = require_admin('../admin/login.php');
 $pdo = get_pdo();
@@ -20,26 +21,7 @@ try {
     $studentCount = 0;
 }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Host a game — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
-</head>
-<body>
-<div class="topbar">
-  <span class="brand">Quiz Portal</span>
-  <div>
-    <a href="../admin/dashboard.php">Dashboard</a>
-    <a href="../admin/history.php">History</a>
-    <a href="../admin/students.php">Students</a>
-    <a href="../admin/change_password.php">Password</a>
-    <a href="../admin/logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
-  </div>
-</div>
-<div class="container">
+<?php admin_header('Host a game', 'host', false); ?>
   <?php if ($active): ?>
     <h1>Games in progress</h1>
     <div class="quiz-list" style="margin-bottom:34px;">
@@ -86,6 +68,4 @@ try {
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
-</div>
-</body>
-</html>
+<?php admin_footer(); ?>

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/layout.php';
 
 $admin = require_admin();
 $pdo = get_pdo();
@@ -31,23 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Change password — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
-</head>
-<body>
-<div class="topbar">
-  <span class="brand">Quiz Portal</span>
-  <div>
-    <a href="dashboard.php">&larr; Dashboard</a>
-    <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
-  </div>
-</div>
-<div class="container">
+<?php admin_header('Change password', 'password', false); ?>
   <h1>Change password</h1>
   <div class="card" style="max-width:420px;">
     <?php if ($done): ?><p class="success">Password changed.</p><?php endif; ?>
@@ -62,6 +47,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <button type="submit" class="btn btn-block">Change password</button>
     </form>
   </div>
-</div>
-</body>
-</html>
+<?php admin_footer(); ?>

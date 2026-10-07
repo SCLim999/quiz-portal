@@ -49,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="auth-page">
   <div class="auth-card">
+    <div class="auth-brand"><span class="brand-mark" style="width:34px;height:34px"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span>Quiz Portal</div>
     <h1>Teacher login</h1>
     <?php if (!empty($_GET['registered'])): ?><p class="success">Account created — you can log in now.</p><?php endif; ?>
     <?php if ($error): ?><p class="error"><?= htmlspecialchars($error) ?></p><?php endif; ?>

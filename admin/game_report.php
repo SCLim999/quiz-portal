@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/layout.php';
 
 $admin = require_admin();
 $pdo = get_pdo();
@@ -41,23 +42,7 @@ $totalCorrect = array_sum(array_column($players, 'correct'));
 $accuracy = $totalAnswers > 0 ? round($totalCorrect / $totalAnswers * 100) : null;
 $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal' => 'In progress', 'leaderboard' => 'In progress', 'ended' => 'Finished'];
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game report — Quiz Portal</title>
-<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
-</head>
-<body>
-<div class="topbar">
-  <span class="brand">Quiz Portal</span>
-  <div>
-    <a href="history.php">&larr; History</a>
-    <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
-  </div>
-</div>
-<div class="container wide">
+<?php admin_header('Game report', 'history', true); ?>
   <div class="list-header">
     <div>
       <h1><?= htmlspecialchars($game['title']) ?></h1>
@@ -126,6 +111,4 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
       </table>
     </div>
   <?php endif; ?>
-</div>
-</body>
-</html>
+<?php admin_footer(); ?>
