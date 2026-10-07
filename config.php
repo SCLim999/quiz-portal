@@ -18,6 +18,8 @@ defined('DB_PORT') || define('DB_PORT', '3307');
 defined('DB_NAME') || define('DB_NAME', 'quiz_portal');
 defined('DB_USER') || define('DB_USER', 'root');
 defined('DB_PASS') || define('DB_PASS', '');
+// Google sign-in: leave empty to hide the button (set the real value in config.local.php).
+defined('GOOGLE_CLIENT_ID') || define('GOOGLE_CLIENT_ID', '');
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

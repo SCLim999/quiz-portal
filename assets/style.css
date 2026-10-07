@@ -279,3 +279,8 @@ button.answer-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(
 }
 .host-page .btn:hover, .play-page .btn:hover { background: var(--primary-50); border-color: var(--primary-50); }
 .host-page .btn:active, .play-page .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+
+/* ── Google sign-in ── */
+.or-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.8rem; margin: 20px 0 16px; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.google-wrap { display: flex; justify-content: center; min-height: 44px; }

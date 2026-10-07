@@ -60,6 +60,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <input type="password" id="password" name="password" required>
       <button type="submit" class="btn btn-block">Log in</button>
     </form>
+    <?php if (GOOGLE_CLIENT_ID !== ''): ?>
+      <div class="or-divider"><span>or</span></div>
+      <div id="google-btn" class="google-wrap" data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>"></div>
+      <p id="google-error" class="error" style="display:none;margin-top:12px;"></p>
+    <?php endif; ?>
   </div>
+<?php if (GOOGLE_CLIENT_ID !== ''): ?>
+  <script src="../assets/login.js?v=<?= asset_v('assets/login.js') ?>"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer onload="initGoogleSignIn()"></script>
+<?php endif; ?>
 </body>
 </html>
