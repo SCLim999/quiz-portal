@@ -19,6 +19,7 @@ $gameId = (int) $_SESSION['player_game_id'];
 <div id="app" data-game-id="<?= $gameId ?>">
   <p class="status-msg">Connecting…</p>
 </div>
+<script src="../assets/sound.js?v=<?= asset_v('assets/sound.js') ?>"></script>
 <script src="../assets/player.js?v=<?= asset_v('assets/player.js') ?>"></script>
 </body>
 </html>

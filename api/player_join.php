@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/students.php';
+require_once __DIR__ . '/../includes/gameplay.php';
 
 $pdo = get_pdo();
 $pin = preg_replace('/\D/', '', trim((string) ($_POST['pin'] ?? '')));
@@ -49,6 +50,9 @@ if ($requireId) {
 if ($nickname === '' || mb_strlen($nickname) > 30) {
     json_error('Enter a nickname (max 30 characters).');
 }
+if ((int) $game['locked'] === 1) {
+    json_error('The host has locked this game. Ask your teacher to unlock it.');
+}
 if ($game['status'] !== 'lobby') {
     json_error('This game has already started.');
 }
@@ -62,8 +66,8 @@ if (!$requireId) {
 }
 
 try {
-    $stmt = $pdo->prepare('INSERT INTO players (game_id, nickname, student_id) VALUES (?, ?, ?)');
-    $stmt->execute([$game['id'], mb_substr($nickname, 0, 30), $studentId]);
+    $stmt = $pdo->prepare('INSERT INTO players (game_id, nickname, student_id, team) VALUES (?, ?, ?, ?)');
+    $stmt->execute([$game['id'], mb_substr($nickname, 0, 30), $studentId, pick_team($pdo, (int) $game['id'], (int) $game['team_count'])]);
 } catch (PDOException $e) {
     json_error('You have already joined this game.');
 }

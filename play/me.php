@@ -1,0 +1,145 @@
+<?php
+require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/gameplay.php';
+
+$pdo = get_pdo();
+
+if (isset($_GET['logout'])) {
+    unset($_SESSION['student_ref']);
+    header('Location: me.php');
+    exit;
+}
+
+$student = null;
+if (!empty($_SESSION['student_ref'])) {
+    try {
+        $stmt = $pdo->prepare('SELECT student_id, name FROM students WHERE student_id = ?');
+        $stmt->execute([$_SESSION['student_ref']]);
+        $student = $stmt->fetch() ?: null;
+    } catch (PDOException $e) {
+        $student = null;
+    }
+    if ($student === null) {
+        unset($_SESSION['student_ref']);
+    }
+}
+
+$games = [];
+$summary = null;
+if ($student !== null) {
+    $stmt = $pdo->prepare(
+        "SELECT p.id AS player_id, p.game_id, p.score, p.best_streak, p.team, g.created_at, g.team_count, q.title,
+                (SELECT COUNT(*) + 1 FROM players p2 WHERE p2.game_id = p.game_id AND p2.score > p.score) AS rank_pos,
+                (SELECT COUNT(*) FROM players p3 WHERE p3.game_id = p.game_id) AS total_players,
+                (SELECT COUNT(*) FROM answers a WHERE a.player_id = p.id) AS answered,
+                (SELECT COALESCE(SUM(a.is_correct), 0) FROM answers a WHERE a.player_id = p.id) AS correct
+         FROM players p JOIN games g ON g.id = p.game_id AND g.status = 'ended' JOIN quizzes q ON q.id = g.quiz_id
+         WHERE p.student_id = ? ORDER BY g.created_at DESC, g.id DESC LIMIT 50"
+    );
+    $stmt->execute([$student['student_id']]);
+    $games = $stmt->fetchAll();
+
+    $answered = $correct = $best = $scoreSum = 0;
+    foreach ($games as &$g) {
+        $badges = compute_game_badges($pdo, (int) $g['game_id']);
+        $g['badges'] = $badges[(int) $g['player_id']] ?? [];
+        $answered += (int) $g['answered'];
+        $correct += (int) $g['correct'];
+        $best = max($best, (int) $g['best_streak']);
+        $scoreSum += (int) $g['score'];
+    }
+    unset($g);
+    $maxScore = max(1, ...array_map(fn($g) => (int) $g['score'], $games ?: [['score' => 1]]));
+    $summary = [
+        'games' => count($games),
+        'avg' => $games ? (int) round($scoreSum / count($games)) : 0,
+        'accuracy' => $answered > 0 ? (int) round($correct / $answered * 100) : null,
+        'best_streak' => $best,
+        'wins' => count(array_filter($games, fn($g) => (int) $g['rank_pos'] === 1 && (int) $g['score'] > 0)),
+        'max' => $maxScore,
+    ];
+}
+?>
+<!DOCTYPE html>
+<html lang="en"<?= theme_attr() ?>>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My results — Quiz Portal</title>
+<link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+</head>
+<?php if ($student === null): ?>
+<body class="join-page">
+  <div class="join-card">
+    <h1>My results</h1>
+    <form id="me-form">
+      <label for="me-id">Student ID</label>
+      <input type="text" id="me-id" maxlength="20" autocomplete="username" autocapitalize="characters" required>
+      <label for="me-pw">Password</label>
+      <input type="password" id="me-pw" autocomplete="current-password" required>
+      <p class="hint">First time? Your temporary password is your student ID.</p>
+      <p id="me-notice" class="success" style="display:none;margin-top:14px;"></p>
+      <div id="me-newpw-row" style="display:none">
+        <label for="me-new">New password (at least 8 characters)</label>
+        <input type="password" id="me-new" minlength="8" autocomplete="new-password">
+        <label for="me-new2">Confirm new password</label>
+        <input type="password" id="me-new2" minlength="8" autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-block">Log in</button>
+      <p id="me-error" class="error" style="display:none"></p>
+    </form>
+    <p class="link-row"><a href="index.php">&larr; Join a game</a> &nbsp;&middot;&nbsp; <a href="password.php">Change my password</a></p>
+  </div>
+  <script src="../assets/me.js?v=<?= asset_v('assets/me.js') ?>"></script>
+</body>
+<?php else: ?>
+<body class="student-page">
+  <div class="student-wrap">
+    <div class="student-head">
+      <div>
+        <h1><?= htmlspecialchars($student['name']) ?></h1>
+        <p class="muted-left" style="margin:0;"><?= htmlspecialchars($student['student_id']) ?></p>
+      </div>
+      <div class="student-links">
+        <a class="btn btn-secondary btn-sm" href="index.php">Join a game</a>
+        <a class="btn btn-secondary btn-sm" href="password.php">Change password</a>
+        <a class="btn btn-secondary btn-sm" href="me.php?logout=1">Log out</a>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num"><?= $summary['games'] ?></div><div class="stat-label">Games played</div></div>
+      <div class="stat-card"><div class="stat-num"><?= $summary['avg'] ?></div><div class="stat-label">Average score</div></div>
+      <div class="stat-card"><div class="stat-num"><?= $summary['accuracy'] !== null ? $summary['accuracy'] . '%' : '–' ?></div><div class="stat-label">Answers correct</div></div>
+      <div class="stat-card"><div class="stat-num"><?= $summary['wins'] ?></div><div class="stat-label">Wins<br><small>Best streak: <?= $summary['best_streak'] ?></small></div></div>
+    </div>
+
+    <h2>My games</h2>
+    <?php if (!$games): ?>
+      <p class="empty-state">No finished games yet. Join one with a code from your teacher.</p>
+    <?php else: ?>
+      <div class="game-list">
+        <?php foreach ($games as $g): $acc = $g['answered'] > 0 ? (int) round($g['correct'] / $g['answered'] * 100) : null; ?>
+          <div class="game-card">
+            <div class="game-card-top">
+              <div>
+                <div class="title"><?= htmlspecialchars($g['title']) ?></div>
+                <div class="meta"><?= htmlspecialchars(date('d M Y, H:i', strtotime($g['created_at']))) ?><?= $g['team'] ? ' &middot; Team ' . htmlspecialchars(TEAM_NAMES[(int) $g['team'] - 1]) : '' ?></div>
+              </div>
+              <div class="rank-badge<?= (int) $g['rank_pos'] === 1 ? ' first' : '' ?>">#<?= (int) $g['rank_pos'] ?><small>of <?= (int) $g['total_players'] ?></small></div>
+            </div>
+            <div class="score-bar"><span style="width:<?= (int) round($g['score'] / $summary['max'] * 100) ?>%"></span></div>
+            <div class="game-card-stats">
+              <span><strong><?= (int) $g['score'] ?></strong> points</span>
+              <span><strong><?= $acc !== null ? $acc . '%' : '–' ?></strong> correct</span>
+              <?php if ((int) $g['best_streak'] >= 2): ?><span>Best streak <strong><?= (int) $g['best_streak'] ?></strong></span><?php endif; ?>
+            </div>
+            <?php if ($g['badges']): ?><div class="badge-line"><?php foreach ($g['badges'] as $b): ?><span class="badge-pill dark"><?= htmlspecialchars($b) ?></span><?php endforeach; ?></div><?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+</body>
+<?php endif; ?>
+</html>

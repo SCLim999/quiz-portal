@@ -51,7 +51,7 @@ if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
       <button type="submit" class="btn btn-block" id="join-btn">Enter</button>
       <p id="join-error" class="error" style="display:none"></p>
     </form>
-    <p class="link-row"><a href="password.php">Change my password</a></p>
+    <p class="link-row"><a href="me.php">My results</a> &nbsp;&middot;&nbsp; <a href="password.php">Change my password</a></p>
   </div>
   <script src="../assets/join.js?v=<?= asset_v('assets/join.js') ?>"></script>
 </body>

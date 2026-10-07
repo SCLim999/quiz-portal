@@ -87,6 +87,7 @@ $quizzes = $pdo->query(
           </div>
           <div class="actions">
             <a href="quiz_edit.php?id=<?= (int) $quiz['id'] ?>" class="btn btn-secondary btn-sm">Edit</a>
+            <button type="button" class="btn btn-secondary btn-sm duplicate-quiz-btn">Duplicate</button>
             <button type="button" class="btn btn-danger btn-sm delete-quiz-btn">Delete</button>
           </div>
         </div>

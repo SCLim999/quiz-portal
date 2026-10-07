@@ -335,9 +335,21 @@ function source_extract_chapter(string $js): array
                     $prompt .= "\n" . $q['code'];
                 }
                 $questions[(string) ($q['id'] ?? count($questions))] = [
+                    'type' => 'mcq',
                     'prompt' => mb_substr($prompt, 0, 500),
                     'options' => array_map(fn($o) => mb_substr(source_clean_text((string) $o), 0, 200), $q['options']),
                     'answer' => $q['answer'],
+                ];
+            } elseif (($q['type'] ?? '') === 'truefalse' && is_string($q['prompt'] ?? null) && is_bool($q['answer'] ?? null)) {
+                $prompt = source_clean_text($q['prompt']);
+                if (!empty($q['code']) && is_string($q['code'])) {
+                    $prompt .= "\n" . $q['code'];
+                }
+                $questions[(string) ($q['id'] ?? count($questions))] = [
+                    'type' => 'tf',
+                    'prompt' => mb_substr($prompt, 0, 500),
+                    'options' => ['True', 'False', '', ''],
+                    'answer' => $q['answer'] ? 0 : 1,
                 ];
             }
         }

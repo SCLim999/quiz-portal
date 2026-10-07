@@ -7,143 +7,6 @@
     return div.innerHTML;
   }
 
-  // ── Quiz editor (admin/quiz_edit.php) ──
-  const questionsList = document.getElementById('questions-list');
-  if (questionsList) {
-    let questionCount = 0;
-
-    function addQuestionBlock(data) {
-      data = data || {};
-      questionCount++;
-      const n = questionCount;
-      const block = document.createElement('div');
-      block.className = 'question-block';
-      block.dataset.index = n;
-      block.innerHTML =
-        '<div class="qb-header">' +
-        '<span class="qnum">Question ' + n + '</span>' +
-        '<button type="button" class="btn btn-secondary btn-sm remove-question">Remove</button>' +
-        '</div>' +
-        '<label>Question text</label>' +
-        '<input type="text" class="q-text" required value="' + escapeHtml(data.question_text) + '">' +
-        '<div class="option-grid">' +
-        optionField('a', data.option_a) +
-        optionField('b', data.option_b) +
-        optionField('c', data.option_c) +
-        optionField('d', data.option_d) +
-        '</div>' +
-        '<div class="timelimit-row">' +
-        '<label style="margin:0;">Correct answer</label>' +
-        correctSelect(data.correct_option || 'a') +
-        '<label style="margin:0 0 0 18px;">Time limit (sec)</label>' +
-        '<input type="number" class="q-time" min="5" max="120" value="' + (data.time_limit_seconds || 20) + '">' +
-        '</div>';
-      questionsList.appendChild(block);
-      block.querySelector('.remove-question').addEventListener('click', function () {
-        block.remove();
-        renumber();
-      });
-    }
-
-    function optionField(letter, value) {
-      return (
-        '<div class="option-field opt-' + letter + '">' +
-        '<span class="dot"></span>' +
-        '<input type="text" class="q-opt-' + letter + '" placeholder="Option ' + letter.toUpperCase() + '" required value="' + escapeHtml(value) + '">' +
-        '</div>'
-      );
-    }
-
-    function correctSelect(selected) {
-      let html = '<select class="q-correct">';
-      ['a', 'b', 'c', 'd'].forEach(function (letter) {
-        html += '<option value="' + letter + '"' + (letter === selected ? ' selected' : '') + '>' + letter.toUpperCase() + '</option>';
-      });
-      html += '</select>';
-      return html;
-    }
-
-    function renumber() {
-      questionsList.querySelectorAll('.question-block').forEach(function (block, i) {
-        block.querySelector('.qnum').textContent = 'Question ' + (i + 1);
-      });
-    }
-
-    const initial = window.__INITIAL_QUESTIONS__ || [];
-    if (initial.length) {
-      initial.forEach(addQuestionBlock);
-    } else {
-      addQuestionBlock();
-    }
-
-    document.getElementById('add-question').addEventListener('click', function () {
-      addQuestionBlock();
-    });
-
-    document.getElementById('quiz-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const status = document.getElementById('save-status');
-      status.textContent = '';
-      status.className = '';
-
-      const questions = [];
-      questionsList.querySelectorAll('.question-block').forEach(function (block) {
-        questions.push({
-          question_text: block.querySelector('.q-text').value.trim(),
-          option_a: block.querySelector('.q-opt-a').value.trim(),
-          option_b: block.querySelector('.q-opt-b').value.trim(),
-          option_c: block.querySelector('.q-opt-c').value.trim(),
-          option_d: block.querySelector('.q-opt-d').value.trim(),
-          correct_option: block.querySelector('.q-correct').value,
-          time_limit_seconds: parseInt(block.querySelector('.q-time').value, 10) || 20,
-        });
-      });
-
-      const payload = {
-        quiz_id: document.getElementById('quiz-id').value || null,
-        title: document.getElementById('quiz-title').value.trim(),
-        questions: questions,
-      };
-
-      fetch('../api/quiz_save.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-        .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
-        .then(function (res) {
-          if (!res.ok) throw new Error(res.data.error || 'Failed to save quiz');
-          window.location.href = 'dashboard.php';
-        })
-        .catch(function (err) {
-          status.textContent = err.message;
-          status.className = 'error';
-        });
-    });
-  }
-
-  // ── Dashboard delete buttons (admin/dashboard.php) ──
-  document.querySelectorAll('.delete-quiz-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const row = btn.closest('.quiz-row');
-      const quizId = row.dataset.quizId;
-      const title = row.querySelector('.title').textContent;
-      if (!window.confirm('Delete "' + title + '"? This also deletes its game history and scores.')) return;
-
-      fetch('../api/quiz_delete.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quiz_id: quizId }),
-      })
-        .then(function (r) { return r.json(); })
-        .then(function () { row.remove(); })
-        .catch(function () { window.alert('Failed to delete quiz.'); });
-    });
-  });
-
-  // ── Question source: link / re-sync / unlink / generate (admin/dashboard.php) ──
-  const sourceStatus = document.getElementById('source-status');
-
   function postJson(url, body) {
     return fetch(url, {
       method: 'POST',
@@ -156,6 +19,233 @@
       });
     });
   }
+
+  function imageSrc(url) {
+    return /^https?:\/\//i.test(url) ? url : '../' + url;
+  }
+
+  // ── Quiz editor (admin/quiz_edit.php) ──
+  const questionsList = document.getElementById('questions-list');
+  if (questionsList) {
+    const LETTERS = ['a', 'b', 'c', 'd'];
+
+    function optionField(letter, value) {
+      return (
+        '<div class="option-field opt-' + letter + '" data-letter="' + letter + '">' +
+        '<span class="dot"></span>' +
+        '<input type="text" class="q-opt-' + letter + '" placeholder="Option ' + letter.toUpperCase() + '" value="' + escapeHtml(value) + '">' +
+        '</div>'
+      );
+    }
+
+    function addQuestionBlock(data) {
+      data = data || {};
+      const type = data.type || 'mcq';
+      const set = data.correct_set || data.correct_option || 'a';
+      const block = document.createElement('div');
+      block.className = 'question-block';
+      block.innerHTML =
+        '<div class="qb-header">' +
+        '<span class="qnum"></span>' +
+        '<button type="button" class="btn btn-secondary btn-sm remove-question">Remove</button>' +
+        '</div>' +
+        '<div class="qb-top">' +
+        '<div><label>Type</label><select class="q-type">' +
+        '<option value="mcq">Multiple choice</option>' +
+        '<option value="tf">True / False</option>' +
+        '<option value="multi">Select all that apply</option>' +
+        '</select></div>' +
+        '</div>' +
+        '<label>Question text</label>' +
+        '<input type="text" class="q-text" value="' + escapeHtml(data.question_text) + '">' +
+        '<div class="qb-image">' +
+        '<input type="text" class="q-image" placeholder="Picture (optional): paste an https:// link or upload" value="' + escapeHtml(data.image_url) + '">' +
+        '<label class="btn btn-secondary btn-sm upload-btn">Upload<input type="file" class="q-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' +
+        '<img class="q-preview" alt="" hidden>' +
+        '</div>' +
+        '<div class="option-grid">' + LETTERS.map(function (l) { return optionField(l, data['option_' + l]); }).join('') + '</div>' +
+        '<div class="timelimit-row">' +
+        '<span class="c-single"><label style="margin:0;">Correct answer</label>' +
+        '<select class="q-correct">' + LETTERS.map(function (l) { return '<option value="' + l + '">' + l.toUpperCase() + '</option>'; }).join('') + '</select></span>' +
+        '<span class="c-tf"><label style="margin:0;">Correct answer</label>' +
+        '<select class="q-correct-tf"><option value="a">True</option><option value="b">False</option></select></span>' +
+        '<span class="c-multi"><label style="margin:0;">Correct answers</label>' +
+        LETTERS.map(function (l) { return '<label class="chk"><input type="checkbox" class="q-correct-multi" value="' + l + '"> ' + l.toUpperCase() + '</label>'; }).join('') + '</span>' +
+        '<label style="margin:0 0 0 18px;">Time limit (sec)</label>' +
+        '<input type="number" class="q-time" min="5" max="120" value="' + (data.time_limit_seconds || 20) + '">' +
+        '</div>';
+      questionsList.appendChild(block);
+
+      block.querySelector('.q-type').value = type;
+      block.querySelector('.q-correct').value = type === 'mcq' ? set[0] : 'a';
+      block.querySelector('.q-correct-tf').value = type === 'tf' ? set[0] : 'a';
+      block.querySelectorAll('.q-correct-multi').forEach(function (c) { c.checked = type === 'multi' && set.indexOf(c.value) !== -1; });
+      applyType(block);
+      refreshPreview(block);
+      renumber();
+
+      block.querySelector('.q-type').addEventListener('change', function () { applyType(block); });
+      block.querySelector('.remove-question').addEventListener('click', function () { block.remove(); renumber(); });
+      block.querySelector('.q-image').addEventListener('input', function () { refreshPreview(block); });
+      block.querySelector('.q-file').addEventListener('change', function (e) { uploadPicture(block, e.target); });
+      return block;
+    }
+
+    function applyType(block) {
+      const type = block.querySelector('.q-type').value;
+      block.querySelector('.c-single').style.display = type === 'mcq' ? '' : 'none';
+      block.querySelector('.c-tf').style.display = type === 'tf' ? '' : 'none';
+      block.querySelector('.c-multi').style.display = type === 'multi' ? '' : 'none';
+      block.querySelectorAll('.option-field').forEach(function (f) {
+        const letter = f.dataset.letter;
+        const input = f.querySelector('input');
+        if (type === 'tf') {
+          f.style.display = letter === 'a' || letter === 'b' ? '' : 'none';
+          input.readOnly = true;
+          if (letter === 'a') input.value = 'True';
+          if (letter === 'b') input.value = 'False';
+        } else {
+          if (input.readOnly) input.value = '';
+          input.readOnly = false;
+          f.style.display = '';
+        }
+      });
+    }
+
+    function refreshPreview(block) {
+      const url = block.querySelector('.q-image').value.trim();
+      const img = block.querySelector('.q-preview');
+      if (url) { img.src = imageSrc(url); img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); }
+    }
+
+    function uploadPicture(block, fileInput) {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const status = document.getElementById('save-status');
+      const form = new FormData();
+      form.append('image', file);
+      status.textContent = 'Uploading picture…';
+      status.className = '';
+      fetch('../api/upload_image.php', { method: 'POST', body: form })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Upload failed'); return d; }); })
+        .then(function (d) {
+          block.querySelector('.q-image').value = d.url;
+          refreshPreview(block);
+          status.textContent = '';
+        })
+        .catch(function (err) { status.textContent = err.message; status.className = 'error'; })
+        .then(function () { fileInput.value = ''; });
+    }
+
+    function renumber() {
+      questionsList.querySelectorAll('.question-block').forEach(function (block, i) {
+        block.querySelector('.qnum').textContent = 'Question ' + (i + 1);
+      });
+    }
+
+    function collectBlock(block) {
+      const type = block.querySelector('.q-type').value;
+      let set;
+      if (type === 'mcq') set = block.querySelector('.q-correct').value;
+      else if (type === 'tf') set = block.querySelector('.q-correct-tf').value;
+      else set = Array.prototype.filter.call(block.querySelectorAll('.q-correct-multi'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join('');
+      return {
+        type: type,
+        question_text: block.querySelector('.q-text').value.trim(),
+        image_url: block.querySelector('.q-image').value.trim(),
+        option_a: block.querySelector('.q-opt-a').value.trim(),
+        option_b: block.querySelector('.q-opt-b').value.trim(),
+        option_c: block.querySelector('.q-opt-c').value.trim(),
+        option_d: block.querySelector('.q-opt-d').value.trim(),
+        correct_set: set,
+        time_limit_seconds: parseInt(block.querySelector('.q-time').value, 10) || 20,
+      };
+    }
+
+    const initial = window.__INITIAL_QUESTIONS__ || [];
+    if (initial.length) initial.forEach(addQuestionBlock);
+    else addQuestionBlock();
+
+    document.getElementById('add-question').addEventListener('click', function () { addQuestionBlock(); });
+
+    document.getElementById('shuffle-questions').addEventListener('click', function () {
+      const blocks = Array.prototype.slice.call(questionsList.children);
+      for (let i = blocks.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = blocks[i]; blocks[i] = blocks[j]; blocks[j] = t;
+      }
+      blocks.forEach(function (b) { questionsList.appendChild(b); });
+      renumber();
+    });
+
+    // Paste import: "Question | A | B | C | D | Correct | Seconds" or "Question | True".
+    document.getElementById('paste-add').addEventListener('click', function () {
+      const status = document.getElementById('paste-status');
+      let added = 0;
+      const skipped = [];
+      document.getElementById('paste-box').value.split(/\r?\n/).forEach(function (line) {
+        line = line.trim();
+        if (!line) return;
+        const parts = (line.indexOf('\t') !== -1 ? line.split('\t') : line.split('|')).map(function (p) { return p.trim(); });
+        let q = null;
+        if (parts.length === 2 && /^(true|false)$/i.test(parts[1])) {
+          q = { type: 'tf', question_text: parts[0], correct_set: /^true$/i.test(parts[1]) ? 'a' : 'b', option_a: 'True', option_b: 'False' };
+        } else if (parts.length >= 6 && /^[a-d]{1,4}$/i.test(parts[5])) {
+          const letters = Array.from(new Set(parts[5].toLowerCase().split(''))).sort().join('');
+          q = {
+            type: letters.length > 1 ? 'multi' : 'mcq', question_text: parts[0],
+            option_a: parts[1], option_b: parts[2], option_c: parts[3], option_d: parts[4],
+            correct_set: letters, time_limit_seconds: parseInt(parts[6], 10) || 20,
+          };
+          if (!parts[0] || !parts[1] || !parts[2] || !parts[3] || !parts[4]) q = null;
+        }
+        if (q) { addQuestionBlock(q); added++; } else skipped.push(line.slice(0, 40));
+      });
+      status.textContent = added + ' added' + (skipped.length ? ', ' + skipped.length + ' line(s) not understood: ' + skipped.slice(0, 2).join(' | ') : '') + '.';
+      if (added) document.getElementById('paste-box').value = '';
+    });
+
+    document.getElementById('quiz-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const status = document.getElementById('save-status');
+      status.textContent = '';
+      status.className = '';
+
+      const payload = {
+        quiz_id: document.getElementById('quiz-id').value || null,
+        title: document.getElementById('quiz-title').value.trim(),
+        questions: Array.prototype.map.call(questionsList.querySelectorAll('.question-block'), collectBlock),
+      };
+
+      postJson('../api/quiz_save.php', payload)
+        .then(function () { window.location.href = 'dashboard.php'; })
+        .catch(function (err) { status.textContent = err.message; status.className = 'error'; });
+    });
+  }
+
+  // ── Dashboard quiz actions (admin/dashboard.php) ──
+  document.querySelectorAll('.delete-quiz-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const row = btn.closest('.quiz-row');
+      const title = row.querySelector('.title').textContent;
+      if (!window.confirm('Delete "' + title + '"? This also deletes its game history and scores.')) return;
+      postJson('../api/quiz_delete.php', { quiz_id: row.dataset.quizId })
+        .then(function () { row.remove(); })
+        .catch(function () { window.alert('Failed to delete quiz.'); });
+    });
+  });
+
+  document.querySelectorAll('.duplicate-quiz-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      postJson('../api/quiz_duplicate.php', { quiz_id: btn.closest('.quiz-row').dataset.quizId })
+        .then(function (d) { window.location.href = 'quiz_edit.php?id=' + d.quiz_id; })
+        .catch(function (err) { btn.disabled = false; window.alert(err.message); });
+    });
+  });
+
+  // ── Question source: link / re-sync / unlink / generate (admin/dashboard.php) ──
+  const sourceStatus = document.getElementById('source-status');
 
   function runSourceAction(btn, busyText, request, onDone) {
     const original = btn.textContent;
@@ -182,9 +272,7 @@
 
   const linkBtn = document.getElementById('source-link-btn');
   if (linkBtn) {
-    linkBtn.addEventListener('click', function () {
-      linkSource(linkBtn, document.getElementById('source-url').value);
-    });
+    linkBtn.addEventListener('click', function () { linkSource(linkBtn, document.getElementById('source-url').value); });
   }
 
   const relinkBtn = document.getElementById('source-relink-btn');

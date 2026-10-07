@@ -16,9 +16,10 @@ if (!$game) {
     json_error('Game not found', 404);
 }
 
-$stmt = $pdo->prepare('SELECT COUNT(*) FROM questions WHERE quiz_id = ?');
+$stmt = $pdo->prepare('SELECT id FROM questions WHERE quiz_id = ? ORDER BY order_index');
 $stmt->execute([$game['quiz_id']]);
-$totalQuestions = (int) $stmt->fetchColumn();
+$questionIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+$totalQuestions = count($questionIds);
 
 $newIndex = (int) $game['current_question_index'];
 switch ($game['status']) {
@@ -44,8 +45,16 @@ switch ($game['status']) {
         json_error('Game has already ended');
 }
 
+// Students who did not answer lose their streak when the question closes.
+if ($game['status'] === 'question' && isset($questionIds[$newIndex])) {
+    $pdo->prepare(
+        'UPDATE players SET streak = 0 WHERE game_id = ?
+         AND id NOT IN (SELECT player_id FROM answers WHERE game_id = ? AND question_id = ?)'
+    )->execute([$gameId, $gameId, $questionIds[$newIndex]]);
+}
+
 $questionStartedAt = $newStatus === 'question' ? date('Y-m-d H:i:s') : $game['question_started_at'];
-$stmt = $pdo->prepare('UPDATE games SET status = ?, current_question_index = ?, question_started_at = ? WHERE id = ?');
+$stmt = $pdo->prepare('UPDATE games SET status = ?, current_question_index = ?, question_started_at = ?, paused_at = NULL WHERE id = ?');
 $stmt->execute([$newStatus, $newIndex, $questionStartedAt, $gameId]);
 
 json_response(['success' => true, 'status' => $newStatus]);

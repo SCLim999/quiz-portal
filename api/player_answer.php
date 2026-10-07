@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/gameplay.php';
 
 $pdo = get_pdo();
 if (empty($_SESSION['player_id']) || empty($_SESSION['player_game_id'])) {
@@ -9,16 +10,15 @@ if (empty($_SESSION['player_id']) || empty($_SESSION['player_game_id'])) {
 
 $playerId = (int) $_SESSION['player_id'];
 $gameId = (int) $_SESSION['player_game_id'];
-$selected = (string) ($_POST['selected_option'] ?? '');
-if (!in_array($selected, ['a', 'b', 'c', 'd'], true)) {
-    json_error('Invalid option');
-}
 
 $stmt = $pdo->prepare('SELECT * FROM games WHERE id = ?');
 $stmt->execute([$gameId]);
 $game = $stmt->fetch();
 if (!$game || $game['status'] !== 'question') {
     json_error('No question is currently active.');
+}
+if (!empty($game['paused_at'])) {
+    json_error('The game is paused.');
 }
 
 $stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_index');
@@ -30,31 +30,46 @@ if ($idx < 0 || $idx >= count($questions)) {
 }
 $q = $questions[$idx];
 
+$selected = normalize_selection((string) ($_POST['selected_option'] ?? ''), $q);
+if ($selected === null) {
+    json_error('Invalid answer.');
+}
+
 $stmt = $pdo->prepare('SELECT id FROM answers WHERE player_id = ? AND question_id = ?');
 $stmt->execute([$playerId, $q['id']]);
 if ($stmt->fetch()) {
     json_error('You already answered this question.');
 }
 
-$elapsed = $game['question_started_at'] ? (microtime(true) - strtotime($game['question_started_at'])) : (float) $q['time_limit_seconds'];
+$elapsed = $game['question_started_at'] ? game_elapsed($game) : (float) $q['time_limit_seconds'];
 // 2s grace covers network delay and the start time being stored in whole seconds.
 if ($elapsed > (float) $q['time_limit_seconds'] + 2.0) {
     json_error('Time is up for this question.');
 }
 $elapsed = max(0.0, min($elapsed, (float) $q['time_limit_seconds']));
-$isCorrect = $selected === $q['correct_option'];
-$points = calculate_points($isCorrect, (int) $q['time_limit_seconds'], $elapsed);
+$isCorrect = $selected === question_correct_letters($q);
 
 $pdo->beginTransaction();
 try {
-    $stmt = $pdo->prepare(
-        'INSERT INTO answers (game_id, player_id, question_id, selected_option, is_correct, answer_time_ms, points_awarded)
-         VALUES (?, ?, ?, ?, ?, ?, ?)'
-    );
-    $stmt->execute([$gameId, $playerId, $q['id'], $selected, $isCorrect ? 1 : 0, (int) round($elapsed * 1000), $points]);
-    if ($points > 0) {
-        $pdo->prepare('UPDATE players SET score = score + ? WHERE id = ?')->execute([$points, $playerId]);
+    $stmt = $pdo->prepare('SELECT streak, best_streak FROM players WHERE id = ? FOR UPDATE');
+    $stmt->execute([$playerId]);
+    $player = $stmt->fetch();
+    if (!$player) {
+        throw new RuntimeException('Player not found');
     }
+
+    $base = calculate_points($isCorrect, (int) $q['time_limit_seconds'], $elapsed);
+    $bonus = $isCorrect ? streak_bonus((int) $player['streak']) : 0;
+    $points = $base + $bonus;
+    $newStreak = $isCorrect ? (int) $player['streak'] + 1 : 0;
+
+    $pdo->prepare(
+        'INSERT INTO answers (game_id, player_id, question_id, selected_option, is_correct, answer_time_ms, points_awarded, bonus_points)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    )->execute([$gameId, $playerId, $q['id'], $selected, $isCorrect ? 1 : 0, (int) round($elapsed * 1000), $points, $bonus]);
+
+    $pdo->prepare('UPDATE players SET score = score + ?, streak = ?, best_streak = GREATEST(best_streak, ?) WHERE id = ?')
+        ->execute([$points, $newStreak, $newStreak, $playerId]);
     $pdo->commit();
 } catch (Throwable $e) {
     $pdo->rollBack();

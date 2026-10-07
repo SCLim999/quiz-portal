@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/layout.php';
+require_once __DIR__ . '/../includes/gameplay.php';
 
 $admin = require_admin();
 $pdo = get_pdo();
@@ -26,11 +27,18 @@ $stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_
 $stmt->execute([$game['quiz_id']]);
 $questions = $stmt->fetchAll();
 
-$stmt = $pdo->prepare('SELECT question_id, selected_option, COUNT(*) AS cnt FROM answers WHERE game_id = ? GROUP BY question_id, selected_option');
+$stmt = $pdo->prepare('SELECT question_id, selected_option, is_correct FROM answers WHERE game_id = ?');
 $stmt->execute([$gameId]);
-$dist = [];
+$dist = [];      // per question: how many times each letter was chosen
+$answeredBy = []; // per question: how many students answered
+$rightBy = [];    // per question: how many got it fully right
 foreach ($stmt->fetchAll() as $row) {
-    $dist[(int) $row['question_id']][$row['selected_option']] = (int) $row['cnt'];
+    $qid = (int) $row['question_id'];
+    $answeredBy[$qid] = ($answeredBy[$qid] ?? 0) + 1;
+    $rightBy[$qid] = ($rightBy[$qid] ?? 0) + (int) $row['is_correct'];
+    foreach (str_split((string) $row['selected_option']) as $letter) {
+        $dist[$qid][$letter] = ($dist[$qid][$letter] ?? 0) + 1;
+    }
 }
 
 $playerCount = count($players);
@@ -92,8 +100,10 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
         <tbody>
         <?php foreach ($questions as $n => $q):
             $d = $dist[(int) $q['id']] ?? [];
-            $answered = array_sum($d);
-            $right = $d[$q['correct_option']] ?? 0;
+            $answered = $answeredBy[(int) $q['id']] ?? 0;
+            $right = $rightBy[(int) $q['id']] ?? 0;
+            $correctSet = question_correct_letters($q);
+            $letters = question_valid_letters($q);
             ?>
           <tr>
             <td class="num"><?= $n + 1 ?></td>
@@ -101,8 +111,8 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
             <td class="num"><?= $answered ?></td>
             <td class="num"><?= $answered > 0 ? round($right / $answered * 100) . '%' : '–' ?></td>
             <td class="dist-cell">
-              <?php foreach (['a', 'b', 'c', 'd'] as $L): ?>
-                <span class="dist-item opt-<?= $L ?><?= $q['correct_option'] === $L ? ' is-correct' : '' ?>" title="<?= htmlspecialchars($q['option_' . $L]) ?>"><?= strtoupper($L) ?>: <?= $d[$L] ?? 0 ?><?= $q['correct_option'] === $L ? ' ✓' : '' ?></span>
+              <?php foreach ($letters as $L): $isRight = strpos($correctSet, $L) !== false; ?>
+                <span class="dist-item opt-<?= $L ?><?= $isRight ? ' is-correct' : '' ?>" title="<?= htmlspecialchars($q['option_' . $L]) ?>"><?= strtoupper($L) ?>: <?= $d[$L] ?? 0 ?><?= $isRight ? ' ✓' : '' ?></span>
               <?php endforeach; ?>
             </td>
           </tr>
