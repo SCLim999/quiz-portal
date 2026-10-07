@@ -8,6 +8,7 @@ require_once __DIR__ . '/includes/db.php';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quiz Portal</title>
 <link rel="stylesheet" href="assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+<?= scene_link() ?>
 </head>
 <body class="landing-page">
   <div class="landing-wrap">

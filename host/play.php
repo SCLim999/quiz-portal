@@ -20,6 +20,7 @@ if (!$game) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hosting: <?= htmlspecialchars($game['title']) ?> — Quiz Portal</title>
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+<?= scene_link() ?>
 </head>
 <body class="host-page">
 <div id="app" data-game-id="<?= $gameId ?>" data-quiz-title="<?= htmlspecialchars($game['title']) ?>">

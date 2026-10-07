@@ -67,6 +67,7 @@ if ($student !== null) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My results — Quiz Portal</title>
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+<?= scene_link() ?>
 </head>
 <?php if ($student === null): ?>
 <body class="join-page">

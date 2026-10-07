@@ -458,3 +458,8 @@ html[data-theme="dark"] .pill-low { background: #4c1d24; color: #fecaca; }
 .badge-line { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .badge-pill.dark { background: var(--primary-50); color: var(--primary); }
 html[data-theme="dark"] .rank-badge.first { background: #78350f; color: #fde68a; }
+
+/* ── Appearance page ── */
+.bg-upload { display: block; border-style: dashed; }
+.bg-upload .scene-preview { background: var(--primary-50); }
+.upload-plus { font-size: 2.4rem; font-weight: 300; color: var(--primary); position: relative; z-index: 1; }

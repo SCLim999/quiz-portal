@@ -14,6 +14,7 @@ $gameId = (int) $_SESSION['player_game_id'];
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quiz Portal</title>
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+<?= scene_link() ?>
 </head>
 <body class="play-page">
 <div id="app" data-game-id="<?= $gameId ?>">

@@ -17,6 +17,7 @@ function layout_icon(string $name): string
         'users' => '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/>',
         'key' => '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',
         'chart' => '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+        'palette' => '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>',
     ];
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $paths[$name] . '</svg>';
 }
@@ -37,6 +38,7 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
         'history' => ['History', '/admin/history.php', 'clock'],
         'analytics' => ['Analytics', '/admin/analytics.php', 'chart'],
         'students' => ['Students', '/admin/students.php', 'users'],
+        'appearance' => ['Appearance', '/admin/appearance.php', 'palette'],
         'password' => ['Password', '/admin/change_password.php', 'key'],
     ];
     $name = $admin['username'] ?? '';
@@ -48,6 +50,7 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= htmlspecialchars($title) ?> — Quiz Portal</title>
 <link rel="stylesheet" href="<?= htmlspecialchars(layout_asset($base, 'style.css')) ?>">
+<?php if ($active === 'appearance'): ?><link rel="stylesheet" href="<?= htmlspecialchars(layout_asset($base, 'scenes.css')) ?>"><?php endif; ?>
 </head>
 <body>
 <div class="app-shell">
