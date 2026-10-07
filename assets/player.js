@@ -7,60 +7,6 @@
     return div.innerHTML;
   }
 
-  // ── Join form (play/index.php) ──
-  const joinForm = document.getElementById('join-form');
-  if (joinForm) {
-    joinForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const errorEl = document.getElementById('join-error');
-      errorEl.style.display = 'none';
-
-      const pin = document.getElementById('pin').value.trim();
-      const nickname = document.getElementById('nickname').value.trim();
-      const studentId = document.getElementById('student-id').value.trim();
-
-      fetch('../api/player_join.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'pin=' + encodeURIComponent(pin) + '&nickname=' + encodeURIComponent(nickname) + '&student_id=' + encodeURIComponent(studentId),
-      })
-        .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
-        .then(function (res) {
-          if (!res.ok) throw new Error(res.data.error || 'Could not join game');
-          window.location.href = 'play.php';
-        })
-        .catch(function (err) {
-          errorEl.textContent = err.message;
-          errorEl.style.display = 'block';
-        });
-    });
-
-    // Ask the server whether this game needs a student ID once a full code is typed.
-    const pinInput = document.getElementById('pin');
-    const idRow = document.getElementById('id-row');
-    const nameLabel = document.getElementById('nickname-label');
-    const idInput = document.getElementById('student-id');
-    let lastChecked = '';
-
-    function checkGame() {
-      const pin = pinInput.value.replace(/\D/g, '');
-      if (pin.length !== 6 || pin === lastChecked) return;
-      lastChecked = pin;
-      fetch('../api/game_info.php?pin=' + encodeURIComponent(pin))
-        .then(function (r) { return r.json(); })
-        .then(function (info) {
-          const need = !!(info && info.require_id);
-          idRow.style.display = need ? '' : 'none';
-          idInput.required = need;
-          nameLabel.textContent = need ? 'Your name' : 'Nickname';
-          if (need && document.activeElement !== pinInput) idInput.focus();
-        })
-        .catch(function () { /* the join request will report any problem */ });
-    }
-    pinInput.addEventListener('input', checkGame);
-    checkGame();
-  }
-
   // ── Live game screen (play/play.php) ──
   const app = document.getElementById('app');
   if (!app) return;

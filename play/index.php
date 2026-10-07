@@ -32,14 +32,27 @@ if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
       <input type="text" id="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="off" value="<?= htmlspecialchars($prefillPin) ?>" required>
       <div id="id-row" style="display:none">
         <label for="student-id">Student ID</label>
-        <input type="text" id="student-id" maxlength="20" autocomplete="off" autocapitalize="characters">
+        <input type="text" id="student-id" maxlength="20" autocomplete="username" autocapitalize="characters">
+        <label for="student-pw">Password</label>
+        <input type="password" id="student-pw" autocomplete="current-password">
+        <p class="hint">First time? Your temporary password is your student ID.</p>
       </div>
-      <label for="nickname" id="nickname-label">Nickname</label>
-      <input type="text" id="nickname" maxlength="30" autocomplete="off" required<?= strlen($prefillPin) === 6 ? ' autofocus' : '' ?>>
-      <button type="submit" class="btn btn-block">Enter</button>
+      <p id="join-notice" class="success" style="display:none;margin-top:14px;"></p>
+      <div id="newpw-row" style="display:none">
+        <label for="new-pw">New password (at least 8 characters)</label>
+        <input type="password" id="new-pw" minlength="8" autocomplete="new-password">
+        <label for="new-pw2">Confirm new password</label>
+        <input type="password" id="new-pw2" minlength="8" autocomplete="new-password">
+      </div>
+      <div id="nick-row">
+        <label for="nickname">Nickname</label>
+        <input type="text" id="nickname" maxlength="30" autocomplete="off" required<?= strlen($prefillPin) === 6 ? ' autofocus' : '' ?>>
+      </div>
+      <button type="submit" class="btn btn-block" id="join-btn">Enter</button>
       <p id="join-error" class="error" style="display:none"></p>
     </form>
+    <p class="link-row"><a href="password.php">Change my password</a></p>
   </div>
-  <script src="../assets/player.js?v=<?= asset_v('assets/player.js') ?>"></script>
+  <script src="../assets/join.js?v=<?= asset_v('assets/join.js') ?>"></script>
 </body>
 </html>

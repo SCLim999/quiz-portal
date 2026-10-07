@@ -39,6 +39,7 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
   <div>
     <a href="dashboard.php">Dashboard</a>
     <a href="../host/index.php">Host a Game</a>
+    <a href="students.php">Students</a>
     <a href="change_password.php">Password</a>
     <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
   </div>

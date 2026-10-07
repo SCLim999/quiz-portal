@@ -20,33 +20,34 @@ function login_client_ip(): string
     return substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 0, 45);
 }
 
+// $key defaults to the visitor IP; students are limited per student ID instead.
 // If the login_attempts table has not been created yet, throttling quietly stays off.
-function login_is_locked(PDO $pdo): bool
+function login_is_locked(PDO $pdo, ?string $key = null): bool
 {
     try {
         $stmt = $pdo->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND attempted_at > ?');
-        $stmt->execute([login_client_ip(), date('Y-m-d H:i:s', time() - LOGIN_WINDOW_SECONDS)]);
+        $stmt->execute([$key ?? login_client_ip(), date('Y-m-d H:i:s', time() - LOGIN_WINDOW_SECONDS)]);
         return (int) $stmt->fetchColumn() >= LOGIN_MAX_FAILURES;
     } catch (PDOException $e) {
         return false;
     }
 }
 
-function login_record_failure(PDO $pdo): void
+function login_record_failure(PDO $pdo, ?string $key = null): void
 {
     try {
         $pdo->prepare('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)')
-            ->execute([login_client_ip(), date('Y-m-d H:i:s')]);
+            ->execute([$key ?? login_client_ip(), date('Y-m-d H:i:s')]);
         $pdo->prepare('DELETE FROM login_attempts WHERE attempted_at < ?')
             ->execute([date('Y-m-d H:i:s', time() - 86400)]);
     } catch (PDOException $e) {
     }
 }
 
-function login_clear_failures(PDO $pdo): void
+function login_clear_failures(PDO $pdo, ?string $key = null): void
 {
     try {
-        $pdo->prepare('DELETE FROM login_attempts WHERE ip = ?')->execute([login_client_ip()]);
+        $pdo->prepare('DELETE FROM login_attempts WHERE ip = ?')->execute([$key ?? login_client_ip()]);
     } catch (PDOException $e) {
     }
 }

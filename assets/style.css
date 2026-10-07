@@ -292,3 +292,10 @@ h2 { font-size: 1.15rem; margin: 30px 0 12px; }
 .row-actions { white-space: nowrap; text-align: right; }
 .row-actions .btn + .btn { margin-left: 6px; }
 .lobby-note { display: inline-block; background: rgba(255,255,255,0.16); border-radius: 20px; padding: 6px 16px; font-size: 0.9rem; font-weight: 600; margin: 0 0 8px; }
+
+/* ── Students page + student login ── */
+.inline-form { display: inline-block; margin: 0 0 0 6px; }
+textarea { font-family: var(--sans); resize: vertical; }
+code { background: #f0eefb; padding: 1px 6px; border-radius: 6px; font-size: 0.85em; }
+.link-row { text-align: center; margin: 16px 0 0; font-size: 0.85rem; }
+.hint { color: var(--muted); font-size: 0.82rem; margin: 6px 0 0; }

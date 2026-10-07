@@ -80,3 +80,12 @@ CREATE TABLE login_attempts (
   attempted_at DATETIME NOT NULL,
   INDEX idx_ip_time (ip, attempted_at)
 ) ENGINE=InnoDB;
+
+CREATE TABLE students (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(60) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  must_change TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

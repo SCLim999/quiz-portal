@@ -1,11 +1,10 @@
 <?php
-require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/students.php';
 
 $pdo = get_pdo();
 $pin = preg_replace('/\D/', '', trim((string) ($_POST['pin'] ?? '')));
 $nickname = trim((string) ($_POST['nickname'] ?? ''));
-$studentId = strtoupper(trim((string) ($_POST['student_id'] ?? '')));
 
 if (strlen($pin) !== 6) {
     json_error('Enter the 6-digit game code.');
@@ -19,12 +18,23 @@ if (!$game) {
 }
 
 $requireId = (int) $game['require_id'] === 1;
+$studentId = null;
 
 if ($requireId) {
-    if (!preg_match('/^[A-Z0-9][A-Z0-9_\/-]{2,19}$/', $studentId)) {
-        json_error('Enter your student ID (3-20 letters or numbers).');
+    $studentId = student_normalize_id((string) ($_POST['student_id'] ?? ''));
+    if ($studentId === null) {
+        json_error('Enter your student ID.');
     }
-    // Same student coming back (lost connection, new browser): let them back into their seat.
+    [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''));
+    if ($student === null) {
+        json_error($authError, 401);
+    }
+    if ((int) $student['must_change'] === 1) {
+        json_response(['must_change' => true]);
+    }
+    $nickname = (string) $student['name'];
+
+    // Logged in again (lost connection, new phone): take back the same seat.
     $stmt = $pdo->prepare('SELECT id FROM players WHERE game_id = ? AND student_id = ?');
     $stmt->execute([$game['id'], $studentId]);
     $existing = $stmt->fetchColumn();
@@ -34,12 +44,10 @@ if ($requireId) {
         $_SESSION['player_game_id'] = (int) $game['id'];
         json_response(['success' => true, 'game_id' => (int) $game['id'], 'rejoined' => true]);
     }
-} else {
-    $studentId = '';
 }
 
 if ($nickname === '' || mb_strlen($nickname) > 30) {
-    json_error($requireId ? 'Enter your name (max 30 characters).' : 'Enter a nickname (max 30 characters).');
+    json_error('Enter a nickname (max 30 characters).');
 }
 if ($game['status'] !== 'lobby') {
     json_error('This game has already started.');
@@ -55,7 +63,7 @@ if (!$requireId) {
 
 try {
     $stmt = $pdo->prepare('INSERT INTO players (game_id, nickname, student_id) VALUES (?, ?, ?)');
-    $stmt->execute([$game['id'], $nickname, $requireId ? $studentId : null]);
+    $stmt->execute([$game['id'], mb_substr($nickname, 0, 30), $studentId]);
 } catch (PDOException $e) {
     json_error('You have already joined this game.');
 }

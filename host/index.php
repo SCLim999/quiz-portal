@@ -14,6 +14,11 @@ $active = $pdo->query(
      WHERE g.status != \'ended\' AND g.created_at > (NOW() - INTERVAL 2 DAY)
      ORDER BY g.id DESC'
 )->fetchAll();
+try {
+    $studentCount = (int) $pdo->query('SELECT COUNT(*) FROM students')->fetchColumn();
+} catch (PDOException $e) {
+    $studentCount = 0;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -29,6 +34,7 @@ $active = $pdo->query(
   <div>
     <a href="../admin/dashboard.php">Dashboard</a>
     <a href="../admin/history.php">History</a>
+    <a href="../admin/students.php">Students</a>
     <a href="../admin/change_password.php">Password</a>
     <a href="../admin/logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
   </div>
@@ -52,6 +58,9 @@ $active = $pdo->query(
   <?php endif; ?>
 
   <h1>Pick a quiz to host</h1>
+  <?php if ($studentCount === 0): ?>
+    <p class="hint" style="margin:-8px 0 16px;">No student accounts yet, so games are open to anyone with a nickname. <a href="../admin/students.php">Add your class list</a> to require a student login.</p>
+  <?php endif; ?>
   <?php if (!$quizzes): ?>
     <p class="empty-state">No quizzes yet. <a href="../admin/quiz_edit.php">Create one first.</a></p>
   <?php else: ?>
@@ -67,7 +76,7 @@ $active = $pdo->query(
               <span class="meta">Add questions before hosting</span>
             <?php else: ?>
               <form method="post" action="../api/game_create.php" class="host-form">
-                <label class="chk"><input type="checkbox" name="require_id" value="1" checked> Require student ID</label>
+                <label class="chk"><input type="checkbox" name="require_id" value="1"<?= $studentCount > 0 ? ' checked' : '' ?>> Require student login</label>
                 <input type="hidden" name="quiz_id" value="<?= (int) $quiz['id'] ?>">
                 <button type="submit" class="btn btn-sm">Host this quiz</button>
               </form>

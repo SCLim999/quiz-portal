@@ -53,7 +53,7 @@
         '<h1>' + escapeHtml(quizTitle) + '</h1>' +
         '<div class="pin-display"><div class="label">Game code</div><div class="pin-code">' + state.pin + '</div></div>' +
         joinBlock(state.pin) +
-        (state.require_id ? '<p class="lobby-note">Students must enter their student ID</p>' : '') +
+        (state.require_id ? '<p class="lobby-note">Students log in with their student ID</p>' : '') +
         '<p>' + players.length + ' player' + (players.length === 1 ? '' : 's') + ' joined</p>' +
         '<div class="player-chips">' +
         players.map(function (p) { return '<span class="player-chip">' + escapeHtml(p.nickname) + '</span>'; }).join('') +
