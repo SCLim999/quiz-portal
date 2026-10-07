@@ -15,3 +15,5 @@ function get_pdo(): PDO
     }
     return $pdo;
 }
+
+require_once __DIR__ . '/theme.php';

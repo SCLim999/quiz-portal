@@ -8,7 +8,7 @@ if (empty($_SESSION['player_id']) || empty($_SESSION['player_game_id'])) {
 $gameId = (int) $_SESSION['player_game_id'];
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"<?= theme_attr() ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

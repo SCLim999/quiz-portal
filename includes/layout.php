@@ -40,7 +40,7 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
     $name = $admin['username'] ?? '';
     ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"<?= theme_attr() ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,6 +59,13 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
         <a class="nav-link<?= $key === $active ? ' active' : '' ?>" href="<?= $base . $path ?>"><?= layout_icon($icon) ?><span><?= $label ?></span></a>
       <?php endforeach; ?>
     </nav>
+    <div class="theme-picker" data-endpoint="<?= $base ?>/api/theme_set.php">
+      <span class="theme-label">Theme</span>
+      <?php $currentTheme = theme_current(); foreach (theme_list() as $key => $t): ?>
+        <button type="button" class="theme-dot<?= $key === $currentTheme ? ' active' : '' ?>" data-key="<?= $key ?>" title="<?= htmlspecialchars($t['label']) ?>" aria-label="<?= htmlspecialchars($t['label']) ?> theme" style="--dot: <?= $t['swatch'] ?>"></button>
+      <?php endforeach; ?>
+      <span class="theme-status" aria-live="polite"></span>
+    </div>
     <div class="sidebar-user">
       <span class="avatar"><?= htmlspecialchars(strtoupper(mb_substr($name, 0, 1))) ?></span>
       <div class="user-meta">
@@ -76,6 +83,7 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
 function admin_footer(array $scripts = []): void
 {
     $base = layout_base();
+    array_unshift($scripts, 'theme.js');
     ?>
     </div>
   </main>
