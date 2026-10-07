@@ -14,7 +14,7 @@ if (!$game) {
 }
 
 $stmt = $pdo->prepare(
-    'SELECT p.id, p.nickname, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
+    'SELECT p.id, p.nickname, p.student_id, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
      FROM players p LEFT JOIN answers a ON a.player_id = p.id
      WHERE p.game_id = ? GROUP BY p.id ORDER BY p.score DESC, p.id ASC'
 );
@@ -79,11 +79,12 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
   <?php else: ?>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th class="num">Rank</th><th>Nickname</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Answered</th><th class="num">Avg. answer time</th></tr></thead>
+        <thead><tr><th class="num">Rank</th><th>Student ID</th><th>Name</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Answered</th><th class="num">Avg. answer time</th></tr></thead>
         <tbody>
         <?php foreach ($players as $i => $p): ?>
           <tr>
             <td class="num"><?= $i + 1 ?></td>
+            <td><?= $p['student_id'] !== null ? htmlspecialchars($p['student_id']) : '–' ?></td>
             <td><?= htmlspecialchars($p['nickname']) ?></td>
             <td class="num"><?= (int) $p['score'] ?></td>
             <td class="num"><?= (int) $p['correct'] ?></td>

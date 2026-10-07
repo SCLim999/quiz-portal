@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/auth.php';
 
 $pdo = get_pdo();
 
@@ -19,18 +19,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = (string) ($_POST['password'] ?? '');
 
-    $stmt = $pdo->prepare('SELECT * FROM admins WHERE username = ?');
-    $stmt->execute([$username]);
-    $admin = $stmt->fetch();
+    if (login_is_locked($pdo)) {
+        $error = 'Too many failed attempts. Please wait 15 minutes and try again.';
+    } else {
+        $stmt = $pdo->prepare('SELECT * FROM admins WHERE username = ?');
+        $stmt->execute([$username]);
+        $admin = $stmt->fetch();
 
-    if ($admin && password_verify($password, $admin['password_hash'])) {
-        session_regenerate_id(true);
-        $_SESSION['admin_id'] = (int) $admin['id'];
-        $_SESSION['admin_username'] = $admin['username'];
-        header('Location: dashboard.php');
-        exit;
+        if ($admin && password_verify($password, $admin['password_hash'])) {
+            login_clear_failures($pdo);
+            session_regenerate_id(true);
+            $_SESSION['admin_id'] = (int) $admin['id'];
+            $_SESSION['admin_username'] = $admin['username'];
+            header('Location: dashboard.php');
+            exit;
+        }
+        login_record_failure($pdo);
+        $error = 'Invalid username or password.';
     }
-    $error = 'Invalid username or password.';
 }
 ?>
 <!DOCTYPE html>

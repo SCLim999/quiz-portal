@@ -7,6 +7,13 @@ $quizzes = $pdo->query(
     'SELECT q.*, (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) AS question_count
      FROM quizzes q ORDER BY q.created_at DESC'
 )->fetchAll();
+$active = $pdo->query(
+    'SELECT g.id, g.pin, g.status, g.created_at, q.title,
+            (SELECT COUNT(*) FROM players p WHERE p.game_id = g.id) AS players
+     FROM games g JOIN quizzes q ON q.id = g.quiz_id
+     WHERE g.status != \'ended\' AND g.created_at > (NOW() - INTERVAL 2 DAY)
+     ORDER BY g.id DESC'
+)->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -22,10 +29,28 @@ $quizzes = $pdo->query(
   <div>
     <a href="../admin/dashboard.php">Dashboard</a>
     <a href="../admin/history.php">History</a>
+    <a href="../admin/change_password.php">Password</a>
     <a href="../admin/logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
   </div>
 </div>
 <div class="container">
+  <?php if ($active): ?>
+    <h1>Games in progress</h1>
+    <div class="quiz-list" style="margin-bottom:34px;">
+      <?php foreach ($active as $g): ?>
+        <div class="quiz-row">
+          <div>
+            <div class="title"><?= htmlspecialchars($g['title']) ?></div>
+            <div class="meta">Code <?= htmlspecialchars($g['pin']) ?> &middot; <?= (int) $g['players'] ?> player<?= (int) $g['players'] === 1 ? '' : 's' ?> &middot; <?= $g['status'] === 'lobby' ? 'Waiting to start' : 'In progress' ?> &middot; <?= htmlspecialchars(date('d M, H:i', strtotime($g['created_at']))) ?></div>
+          </div>
+          <div class="actions">
+            <a href="play.php?game=<?= (int) $g['id'] ?>" class="btn btn-sm">Resume</a>
+          </div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+
   <h1>Pick a quiz to host</h1>
   <?php if (!$quizzes): ?>
     <p class="empty-state">No quizzes yet. <a href="../admin/quiz_edit.php">Create one first.</a></p>
@@ -41,7 +66,8 @@ $quizzes = $pdo->query(
             <?php if ((int) $quiz['question_count'] === 0): ?>
               <span class="meta">Add questions before hosting</span>
             <?php else: ?>
-              <form method="post" action="../api/game_create.php">
+              <form method="post" action="../api/game_create.php" class="host-form">
+                <label class="chk"><input type="checkbox" name="require_id" value="1" checked> Require student ID</label>
                 <input type="hidden" name="quiz_id" value="<?= (int) $quiz['id'] ?>">
                 <button type="submit" class="btn btn-sm">Host this quiz</button>
               </form>

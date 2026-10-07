@@ -35,6 +35,7 @@ CREATE TABLE games (
   status ENUM('lobby','question','reveal','leaderboard','ended') NOT NULL DEFAULT 'lobby',
   current_question_index INT NOT NULL DEFAULT -1,
   question_started_at DATETIME NULL,
+  require_id TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -43,10 +44,11 @@ CREATE TABLE players (
   id INT AUTO_INCREMENT PRIMARY KEY,
   game_id INT NOT NULL,
   nickname VARCHAR(30) NOT NULL,
+  student_id VARCHAR(20) NULL,
   score INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,
-  UNIQUE KEY uniq_nickname_per_game (game_id, nickname)
+  UNIQUE KEY uniq_student_per_game (game_id, student_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE answers (
@@ -68,4 +70,11 @@ CREATE TABLE answers (
 CREATE TABLE settings (
   name VARCHAR(50) PRIMARY KEY,
   value MEDIUMTEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE login_attempts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  ip VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL,
+  INDEX idx_ip_time (ip, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

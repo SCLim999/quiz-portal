@@ -14,7 +14,7 @@ if (!$game) {
 }
 
 $stmt = $pdo->prepare(
-    'SELECT p.nickname, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
+    'SELECT p.nickname, p.student_id, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
      FROM players p LEFT JOIN answers a ON a.player_id = p.id
      WHERE p.game_id = ? GROUP BY p.id ORDER BY p.score DESC, p.id ASC'
 );
@@ -36,10 +36,11 @@ fputcsv($out, ['Quiz', $game['title']]);
 fputcsv($out, ['Game code', $game['pin']]);
 fputcsv($out, ['Date', $game['created_at']]);
 fputcsv($out, []);
-fputcsv($out, ['Rank', 'Nickname', 'Score', 'Correct answers', 'Questions answered', 'Average answer time (s)']);
+fputcsv($out, ['Rank', 'Student ID', 'Name', 'Score', 'Correct answers', 'Questions answered', 'Average answer time (s)']);
 foreach ($stmt->fetchAll() as $i => $p) {
     fputcsv($out, [
         $i + 1,
+        csv_safe((string) ($p['student_id'] ?? '')),
         csv_safe((string) $p['nickname']),
         (int) $p['score'],
         (int) $p['correct'],

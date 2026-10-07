@@ -12,6 +12,45 @@ function require_admin(string $loginRelPath = 'login.php'): array
     return ['id' => (int) $_SESSION['admin_id'], 'username' => (string) $_SESSION['admin_username']];
 }
 
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_WINDOW_SECONDS = 900;
+
+function login_client_ip(): string
+{
+    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 0, 45);
+}
+
+// If the login_attempts table has not been created yet, throttling quietly stays off.
+function login_is_locked(PDO $pdo): bool
+{
+    try {
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND attempted_at > ?');
+        $stmt->execute([login_client_ip(), date('Y-m-d H:i:s', time() - LOGIN_WINDOW_SECONDS)]);
+        return (int) $stmt->fetchColumn() >= LOGIN_MAX_FAILURES;
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+function login_record_failure(PDO $pdo): void
+{
+    try {
+        $pdo->prepare('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)')
+            ->execute([login_client_ip(), date('Y-m-d H:i:s')]);
+        $pdo->prepare('DELETE FROM login_attempts WHERE attempted_at < ?')
+            ->execute([date('Y-m-d H:i:s', time() - 86400)]);
+    } catch (PDOException $e) {
+    }
+}
+
+function login_clear_failures(PDO $pdo): void
+{
+    try {
+        $pdo->prepare('DELETE FROM login_attempts WHERE ip = ?')->execute([login_client_ip()]);
+    } catch (PDOException $e) {
+    }
+}
+
 function current_admin(): ?array
 {
     if (empty($_SESSION['admin_id'])) {

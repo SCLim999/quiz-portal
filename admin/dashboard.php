@@ -37,6 +37,7 @@ $quizzes = $pdo->query(
   <span class="brand">Quiz Portal</span>
   <div>
     <a href="history.php">History</a>
+    <a href="change_password.php">Password</a>
     <a href="../host/index.php">Host a Game</a>
     <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
   </div>

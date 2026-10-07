@@ -30,7 +30,11 @@ if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
     <form id="join-form">
       <label for="pin">Game code</label>
       <input type="text" id="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="off" value="<?= htmlspecialchars($prefillPin) ?>" required>
-      <label for="nickname">Nickname</label>
+      <div id="id-row" style="display:none">
+        <label for="student-id">Student ID</label>
+        <input type="text" id="student-id" maxlength="20" autocomplete="off" autocapitalize="characters">
+      </div>
+      <label for="nickname" id="nickname-label">Nickname</label>
       <input type="text" id="nickname" maxlength="30" autocomplete="off" required<?= strlen($prefillPin) === 6 ? ' autofocus' : '' ?>>
       <button type="submit" class="btn btn-block">Enter</button>
       <p id="join-error" class="error" style="display:none"></p>

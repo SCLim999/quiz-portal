@@ -37,6 +37,10 @@ if ($stmt->fetch()) {
 }
 
 $elapsed = $game['question_started_at'] ? (microtime(true) - strtotime($game['question_started_at'])) : (float) $q['time_limit_seconds'];
+// 2s grace covers network delay and the start time being stored in whole seconds.
+if ($elapsed > (float) $q['time_limit_seconds'] + 2.0) {
+    json_error('Time is up for this question.');
+}
 $elapsed = max(0.0, min($elapsed, (float) $q['time_limit_seconds']));
 $isCorrect = $selected === $q['correct_option'];
 $points = calculate_points($isCorrect, (int) $q['time_limit_seconds'], $elapsed);

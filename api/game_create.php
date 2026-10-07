@@ -21,8 +21,9 @@ if ((int) $stmt->fetchColumn() === 0) {
 }
 
 $pin = generate_unique_pin($pdo);
-$stmt = $pdo->prepare("INSERT INTO games (quiz_id, pin, status, current_question_index) VALUES (?, ?, 'lobby', -1)");
-$stmt->execute([$quizId, $pin]);
+$requireId = !empty($_POST['require_id']) ? 1 : 0;
+$stmt = $pdo->prepare("INSERT INTO games (quiz_id, pin, status, current_question_index, require_id) VALUES (?, ?, 'lobby', -1, ?)");
+$stmt->execute([$quizId, $pin, $requireId]);
 $gameId = (int) $pdo->lastInsertId();
 
 header('Location: ../host/play.php?game=' . $gameId);

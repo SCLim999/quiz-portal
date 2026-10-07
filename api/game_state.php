@@ -33,6 +33,7 @@ $response = [
     'pin' => $game['pin'],
     'current_question_index' => (int) $game['current_question_index'],
     'total_questions' => $totalQuestions,
+    'require_id' => (int) $game['require_id'] === 1,
 ];
 
 if ($isHost || in_array($game['status'], ['lobby', 'leaderboard', 'ended'], true)) {
@@ -84,7 +85,7 @@ if (in_array($game['status'], ['question', 'reveal'], true) && $idx >= 0 && $idx
 }
 
 if ($isPlayer) {
-    $stmt = $pdo->prepare('SELECT nickname, score FROM players WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT id, nickname, score FROM players WHERE id = ?');
     $stmt->execute([(int) $_SESSION['player_id']]);
     $response['me'] = $stmt->fetch();
 }

@@ -39,6 +39,7 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
   <div>
     <a href="dashboard.php">Dashboard</a>
     <a href="../host/index.php">Host a Game</a>
+    <a href="change_password.php">Password</a>
     <a href="logout.php">Log out (<?= htmlspecialchars($admin['username']) ?>)</a>
   </div>
 </div>
@@ -71,7 +72,10 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
             <td class="num"><?= $g['top_score'] !== null ? (int) $g['top_score'] : '–' ?></td>
             <td class="num"><?= $g['avg_score'] !== null ? (int) round((float) $g['avg_score']) : '–' ?></td>
             <td><?= $g['winner'] !== null ? htmlspecialchars($g['winner']) : '–' ?></td>
-            <td><a href="game_report.php?id=<?= (int) $g['id'] ?>" class="btn btn-secondary btn-sm">Report</a></td>
+            <td class="row-actions">
+              <?php if ($g['status'] !== 'ended'): ?><a href="../host/play.php?game=<?= (int) $g['id'] ?>" class="btn btn-sm">Resume</a><?php endif; ?>
+              <a href="game_report.php?id=<?= (int) $g['id'] ?>" class="btn btn-secondary btn-sm">Report</a>
+            </td>
           </tr>
         <?php endforeach; ?>
         </tbody>

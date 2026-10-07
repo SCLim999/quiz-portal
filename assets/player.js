@@ -17,11 +17,12 @@
 
       const pin = document.getElementById('pin').value.trim();
       const nickname = document.getElementById('nickname').value.trim();
+      const studentId = document.getElementById('student-id').value.trim();
 
       fetch('../api/player_join.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'pin=' + encodeURIComponent(pin) + '&nickname=' + encodeURIComponent(nickname),
+        body: 'pin=' + encodeURIComponent(pin) + '&nickname=' + encodeURIComponent(nickname) + '&student_id=' + encodeURIComponent(studentId),
       })
         .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
         .then(function (res) {
@@ -33,6 +34,31 @@
           errorEl.style.display = 'block';
         });
     });
+
+    // Ask the server whether this game needs a student ID once a full code is typed.
+    const pinInput = document.getElementById('pin');
+    const idRow = document.getElementById('id-row');
+    const nameLabel = document.getElementById('nickname-label');
+    const idInput = document.getElementById('student-id');
+    let lastChecked = '';
+
+    function checkGame() {
+      const pin = pinInput.value.replace(/\D/g, '');
+      if (pin.length !== 6 || pin === lastChecked) return;
+      lastChecked = pin;
+      fetch('../api/game_info.php?pin=' + encodeURIComponent(pin))
+        .then(function (r) { return r.json(); })
+        .then(function (info) {
+          const need = !!(info && info.require_id);
+          idRow.style.display = need ? '' : 'none';
+          idInput.required = need;
+          nameLabel.textContent = need ? 'Your name' : 'Nickname';
+          if (need && document.activeElement !== pinInput) idInput.focus();
+        })
+        .catch(function () { /* the join request will report any problem */ });
+    }
+    pinInput.addEventListener('input', checkGame);
+    checkGame();
   }
 
   // ── Live game screen (play/play.php) ──
@@ -68,7 +94,11 @@
       }
       const pct = Math.max(0, Math.min(100, (q.remaining_seconds / q.time_limit_seconds) * 100));
 
-      if (lockedIn) {
+      if (!lockedIn && q.remaining_seconds <= 0) {
+        html =
+          '<div class="big-result wrong">Time\'s up!</div>' +
+          '<p class="status-msg">Waiting for the results…</p>';
+      } else if (lockedIn) {
         html =
           '<div class="question-text">Answer locked in!</div>' +
           '<div class="timer-bar-wrap"><div class="timer-bar" style="width:' + pct + '%"></div></div>' +
@@ -96,7 +126,7 @@
       }
     } else if (state.status === 'leaderboard') {
       const players = state.players || [];
-      const myRank = players.findIndex(function (p) { return p.nickname === me.nickname; });
+      const myRank = players.findIndex(function (p) { return p.id === me.id; });
       html =
         '<h1>Leaderboard</h1>' +
         '<div class="points-gained">Your rank: #' + (myRank >= 0 ? myRank + 1 : '-') + ' &middot; ' + (me.score || 0) + ' pts</div>' +
@@ -108,7 +138,7 @@
         '<p class="status-msg">Waiting for the next question…</p>';
     } else if (state.status === 'ended') {
       const players = state.players || [];
-      const myRank = players.findIndex(function (p) { return p.nickname === me.nickname; });
+      const myRank = players.findIndex(function (p) { return p.id === me.id; });
       html =
         '<h1>Game over!</h1>' +
         '<div class="big-result correct">Final score: ' + (me.score || 0) + '</div>' +
@@ -127,7 +157,10 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: 'selected_option=' + encodeURIComponent(btn.dataset.option),
-        }).then(poll);
+        })
+          .then(function (r) { if (!r.ok) lockedIn = false; })
+          .catch(function () { lockedIn = false; })
+          .then(poll);
       });
     });
   }
