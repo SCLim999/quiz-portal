@@ -20,6 +20,8 @@ if (!$game) {
 
 $requireId = (int) $game['require_id'] === 1;
 $studentId = null;
+$chosenAvatar = avatar_valid($_POST['avatar'] ?? null) ? (string) $_POST['avatar'] : null;
+$avatar = $chosenAvatar ?? avatar_random();
 
 if ($requireId) {
     $studentId = student_normalize_id((string) ($_POST['student_id'] ?? ''));
@@ -34,6 +36,12 @@ if ($requireId) {
         json_response(['must_change' => true]);
     }
     $nickname = (string) $student['name'];
+
+    // Logged-in students keep their avatar from game to game; a newly chosen one replaces it.
+    $avatar = $chosenAvatar ?? (avatar_valid($student['avatar'] ?? null) ? $student['avatar'] : avatar_random());
+    if ($avatar !== ($student['avatar'] ?? null)) {
+        $pdo->prepare('UPDATE students SET avatar = ? WHERE id = ?')->execute([$avatar, (int) $student['id']]);
+    }
 
     // Logged in again (lost connection, new phone): take back the same seat.
     $stmt = $pdo->prepare('SELECT id FROM players WHERE game_id = ? AND student_id = ?');
@@ -66,8 +74,8 @@ if (!$requireId) {
 }
 
 try {
-    $stmt = $pdo->prepare('INSERT INTO players (game_id, nickname, student_id, team) VALUES (?, ?, ?, ?)');
-    $stmt->execute([$game['id'], mb_substr($nickname, 0, 30), $studentId, pick_team($pdo, (int) $game['id'], (int) $game['team_count'])]);
+    $stmt = $pdo->prepare('INSERT INTO players (game_id, nickname, student_id, team, avatar) VALUES (?, ?, ?, ?, ?)');
+    $stmt->execute([$game['id'], mb_substr($nickname, 0, 30), $studentId, pick_team($pdo, (int) $game['id'], (int) $game['team_count']), $avatar]);
 } catch (PDOException $e) {
     json_error('You have already joined this game.');
 }

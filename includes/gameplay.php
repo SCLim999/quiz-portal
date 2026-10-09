@@ -163,3 +163,23 @@ function compute_game_badges(PDO $pdo, int $gameId): array
     }
     return $badges;
 }
+
+// Cute built-in avatars; the artwork lives in assets/avatars.js and must list the same keys in the same order.
+const AVATAR_KEYS = ['cat', 'dog', 'panda', 'bunny', 'fox', 'bear', 'frog', 'owl', 'penguin', 'koala', 'lion', 'pig',
+    'chick', 'monkey', 'unicorn', 'dino', 'robot', 'alien', 'ghost', 'hamster', 'octopus', 'whale', 'tiger', 'sheep'];
+
+function avatar_valid($key): bool
+{
+    return is_string($key) && in_array($key, AVATAR_KEYS, true);
+}
+
+function avatar_random(): string
+{
+    return AVATAR_KEYS[array_rand(AVATAR_KEYS)];
+}
+
+/** The stored avatar, or a stable one derived from the id for people who joined before avatars existed. */
+function avatar_or_default($key, int $id): string
+{
+    return avatar_valid($key) ? $key : AVATAR_KEYS[$id % count(AVATAR_KEYS)];
+}

@@ -22,6 +22,10 @@
   let mustChange = false;
   let lastChecked = '';
 
+  // Guests choose an avatar here; logged-in students keep the one saved on their account (change it in the lobby).
+  let avatar = window.QuizAvatars ? QuizAvatars.random() : '';
+  if (window.QuizAvatars) QuizAvatars.picker($('avatar-picker'), avatar, function (key) { avatar = key; });
+
   function showError(message) {
     errorEl.textContent = message;
     errorEl.style.display = 'block';
@@ -43,6 +47,7 @@
       nickname: nickInput.value.trim(),
       student_id: idInput.value.trim(),
       password: pwInput.value,
+      avatar: requireId ? '' : avatar,
     });
   }
 
@@ -50,6 +55,7 @@
     requireId = need;
     idRow.style.display = need ? '' : 'none';
     nickRow.style.display = need ? 'none' : '';
+    $('avatar-row').style.display = need ? 'none' : '';
     idInput.required = need;
     pwInput.required = need;
     nickInput.required = !need;

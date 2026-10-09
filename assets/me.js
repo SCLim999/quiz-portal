@@ -62,3 +62,29 @@
       .catch(function (err) { showError(err.message); });
   });
 })();
+
+// Dashboard: change my avatar.
+(function () {
+  'use strict';
+
+  const box = document.getElementById('me-avatar-picker');
+  if (!box || !window.QuizAvatars) return;
+  const status = document.getElementById('me-avatar-status');
+  const big = document.getElementById('me-avatar');
+
+  window.QuizAvatars.picker(box, box.dataset.current, function (key) {
+    status.textContent = 'Saving…';
+    fetch('../api/student_avatar.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'avatar=' + encodeURIComponent(key),
+    })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Could not save'); return d; }); })
+      .then(function () {
+        big.dataset.avatar = key;
+        window.QuizAvatars.hydrate(document);
+        status.textContent = 'Saved. You will use this avatar in your next games.';
+      })
+      .catch(function (err) { status.textContent = err.message; });
+  });
+})();

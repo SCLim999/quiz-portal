@@ -49,11 +49,16 @@ if (!empty($_SESSION['player_id']) && !empty($_SESSION['player_game_id'])) {
         <label for="nickname">Nickname</label>
         <input type="text" id="nickname" maxlength="30" autocomplete="off" required<?= strlen($prefillPin) === 6 ? ' autofocus' : '' ?>>
       </div>
+      <div id="avatar-row" class="avatar-pick-row">
+        <label>Pick your avatar</label>
+        <div id="avatar-picker"></div>
+      </div>
       <button type="submit" class="btn btn-block" id="join-btn">Enter</button>
       <p id="join-error" class="error" style="display:none"></p>
     </form>
     <p class="link-row"><a href="me.php">My results</a> &nbsp;&middot;&nbsp; <a href="password.php">Change my password</a></p>
   </div>
+  <script src="../assets/avatars.js?v=<?= asset_v('assets/avatars.js') ?>"></script>
   <script src="../assets/join.js?v=<?= asset_v('assets/join.js') ?>"></script>
 </body>
 </html>

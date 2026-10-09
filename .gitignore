@@ -3,3 +3,5 @@
 
 # Server-specific database credentials
 config.local.php
+
+sessions/sess_*

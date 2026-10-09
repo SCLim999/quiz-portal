@@ -15,6 +15,10 @@
   let auto = true;
   try { auto = localStorage.getItem('qp_auto') !== '0'; } catch (e) { /* ignore */ }
 
+  function av(key, size) {
+    return window.QuizAvatars ? window.QuizAvatars.html(key, size) : '';
+  }
+
   function esc(str) {
     const div = document.createElement('div');
     div.textContent = str == null ? '' : String(str);
@@ -86,7 +90,7 @@
   function boardRows(players, limit) {
     return players.slice(0, limit).map(function (p) {
       return (
-        '<li><span><span class="rank">#' + p.rank + '</span>' + esc(p.nickname) +
+        '<li><span><span class="rank">#' + p.rank + '</span>' + av(p.avatar, 'sm') + esc(p.nickname) +
         (p.team ? ' ' + teamChip(p.team, TEAM_NAMES) : '') +
         (p.streak >= 2 ? ' <span class="streak-tag">' + p.streak + ' in a row</span>' : '') +
         '</span><span>' + p.score +
@@ -139,7 +143,7 @@
         '<div class="player-chips">' +
         players.map(function (p) {
           return (
-            '<span class="player-chip' + (p.team ? ' team-border-' + p.team : '') + '">' + esc(p.nickname) +
+            '<span class="player-chip' + (p.team ? ' team-border-' + p.team : '') + '">' + av(p.avatar, 'sm') + esc(p.nickname) +
             ' <button type="button" class="chip-x" data-act="kick" data-player="' + p.id + '" data-name="' + esc(p.nickname) + '" title="Remove player" aria-label="Remove ' + esc(p.nickname) + '">&times;</button></span>'
           );
         }).join('') +
@@ -188,13 +192,13 @@
         '<div class="podium">' +
         order.filter(function (i) { return top[i]; }).map(function (i) {
           const cls = i === 0 ? 'first' : i === 1 ? 'second' : 'third';
-          return '<div class="place ' + cls + '"><div>' + esc(top[i].nickname) + '</div><div>' + top[i].score + '</div></div>';
+          return '<div class="place ' + cls + '">' + av(top[i].avatar, 'md') + '<div>' + esc(top[i].nickname) + '</div><div>' + top[i].score + '</div></div>';
         }).join('') +
         '</div>' +
         teamBoard(state.teams) +
         (badgeRows.length
           ? '<div class="badge-board"><h2>Badges</h2>' + badgeRows.map(function (p) {
-            return '<div class="badge-row"><strong>' + esc(p.nickname) + '</strong>' + badges[p.id].map(function (b) { return '<span class="badge-pill">' + esc(b) + '</span>'; }).join('') + '</div>';
+            return '<div class="badge-row">' + av(p.avatar, 'xs') + '<strong>' + esc(p.nickname) + '</strong>' + badges[p.id].map(function (b) { return '<span class="badge-pill">' + esc(b) + '</span>'; }).join('') + '</div>';
           }).join('') + '</div>'
           : '') +
         '<div class="host-controls">' +

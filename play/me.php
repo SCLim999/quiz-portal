@@ -13,7 +13,7 @@ if (isset($_GET['logout'])) {
 $student = null;
 if (!empty($_SESSION['student_ref'])) {
     try {
-        $stmt = $pdo->prepare('SELECT student_id, name FROM students WHERE student_id = ?');
+        $stmt = $pdo->prepare('SELECT id, student_id, name, avatar FROM students WHERE student_id = ?');
         $stmt->execute([$_SESSION['student_ref']]);
         $student = $stmt->fetch() ?: null;
     } catch (PDOException $e) {
@@ -97,9 +97,12 @@ if ($student !== null) {
 <body class="student-page">
   <div class="student-wrap">
     <div class="student-head">
-      <div>
-        <h1><?= htmlspecialchars($student['name']) ?></h1>
-        <p class="muted-left" style="margin:0;"><?= htmlspecialchars($student['student_id']) ?></p>
+      <div class="student-id-line">
+        <span class="av av-lg" id="me-avatar" data-avatar="<?= htmlspecialchars(avatar_or_default($student['avatar'], (int) $student['id'])) ?>"></span>
+        <div>
+          <h1><?= htmlspecialchars($student['name']) ?></h1>
+          <p class="muted-left" style="margin:0;"><?= htmlspecialchars($student['student_id']) ?></p>
+        </div>
       </div>
       <div class="student-links">
         <a class="btn btn-secondary btn-sm" href="index.php">Join a game</a>
@@ -108,7 +111,13 @@ if ($student !== null) {
       </div>
     </div>
 
-    <div class="stat-grid">
+    <details class="card student-avatar-box">
+      <summary>Change my avatar</summary>
+      <div id="me-avatar-picker" data-current="<?= htmlspecialchars(avatar_or_default($student['avatar'], (int) $student['id'])) ?>"></div>
+      <p id="me-avatar-status" class="hint"></p>
+    </details>
+
+    <div class="stat-grid" style="margin-top:18px;">
       <div class="stat-card"><div class="stat-num"><?= $summary['games'] ?></div><div class="stat-label">Games played</div></div>
       <div class="stat-card"><div class="stat-num"><?= $summary['avg'] ?></div><div class="stat-label">Average score</div></div>
       <div class="stat-card"><div class="stat-num"><?= $summary['accuracy'] !== null ? $summary['accuracy'] . '%' : '–' ?></div><div class="stat-label">Answers correct</div></div>
@@ -141,6 +150,8 @@ if ($student !== null) {
       </div>
     <?php endif; ?>
   </div>
+  <script src="../assets/avatars.js?v=<?= asset_v('assets/avatars.js') ?>"></script>
+  <script src="../assets/me.js?v=<?= asset_v('assets/me.js') ?>"></script>
 </body>
 <?php endif; ?>
 </html>

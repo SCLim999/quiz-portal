@@ -21,6 +21,7 @@ $gameId = (int) $_SESSION['player_game_id'];
   <p class="status-msg">Connecting…</p>
 </div>
 <script src="../assets/sound.js?v=<?= asset_v('assets/sound.js') ?>"></script>
+<script src="../assets/avatars.js?v=<?= asset_v('assets/avatars.js') ?>"></script>
 <script src="../assets/player.js?v=<?= asset_v('assets/player.js') ?>"></script>
 </body>
 </html>

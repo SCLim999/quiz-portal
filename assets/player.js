@@ -15,6 +15,11 @@
   let selected = new Set();
   let sending = false;
   let notice = '';
+  let avatarOpen = false;
+
+  function av(key, size) {
+    return window.QuizAvatars ? window.QuizAvatars.html(key, size) : '';
+  }
 
   function esc(str) {
     const div = document.createElement('div');
@@ -86,8 +91,11 @@
 
     if (state.status === 'lobby') {
       html =
+        '<div class="me-avatar">' + av(me.avatar, 'xl') + '</div>' +
         '<div class="pin-display"><div class="label">You\'re in!</div><div class="pin-code" style="font-size:1.8rem;">' + esc(me.nickname || '') + '</div></div>' +
         (me.team ? '<p>' + teamChip(me) + '</p>' : '') +
+        '<button type="button" class="btn btn-ghost" data-act="avatar-toggle">' + (avatarOpen ? 'Close' : 'Change avatar') + '</button>' +
+        (avatarOpen ? '<div class="avatar-panel"><div id="avatar-picker"></div></div>' : '') +
         '<p class="status-msg">Waiting for the host to start the game…</p>';
     } else if (state.status === 'question' && state.question) {
       const q = state.question;
@@ -134,7 +142,7 @@
           : '') +
         '<ul class="leaderboard-list">' +
         players.slice(0, 5).map(function (p) {
-          return '<li class="' + (p.id === me.id ? 'me' : '') + '"><span><span class="rank">#' + p.rank + '</span>' + esc(p.nickname) + '</span><span>' + p.score + '</span></li>';
+          return '<li class="' + (p.id === me.id ? 'me' : '') + '"><span><span class="rank">#' + p.rank + '</span>' + av(p.avatar, 'sm') + esc(p.nickname) + '</span><span>' + p.score + '</span></li>';
         }).join('') +
         '</ul>' +
         '<p class="status-msg">Waiting for the next question…</p>';
@@ -142,6 +150,7 @@
       const badges = (state.badges && state.badges[me.id]) || [];
       const teamPlace = state.teams && me.team ? state.teams.findIndex(function (t) { return t.team === me.team; }) + 1 : 0;
       html =
+        '<div class="me-avatar">' + av(me.avatar, 'lg') + '</div>' +
         '<h1>Game over!</h1>' +
         '<div class="big-result correct">Final score: ' + (me.score || 0) + '</div>' +
         '<div class="points-gained">Final rank: ' + (me.rank ? ordinal(me.rank) : '-') + (me.total_players ? ' of ' + me.total_players : '') + '</div>' +
@@ -152,6 +161,19 @@
     }
 
     app.innerHTML = html;
+
+    const pickerBox = document.getElementById('avatar-picker');
+    if (pickerBox && window.QuizAvatars) window.QuizAvatars.picker(pickerBox, me.avatar, chooseAvatar);
+  }
+
+  function chooseAvatar(key) {
+    fetch('../api/player_avatar.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'avatar=' + encodeURIComponent(key),
+    })
+      .catch(function () { /* the next poll shows the real avatar */ })
+      .then(function () { avatarOpen = false; lastSig = ''; return poll(); });
   }
 
   function signature(state) {
@@ -160,7 +182,7 @@
       copy.timeUp = copy.question.remaining_seconds <= 0;
       delete copy.question.remaining_seconds;
     }
-    return JSON.stringify(copy) + '|' + lockedForQuestion + '|' + notice + '|' + Array.from(selected).join('');
+    return JSON.stringify(copy) + '|' + lockedForQuestion + '|' + notice + '|' + Array.from(selected).join('') + '|' + avatarOpen;
   }
 
   function playSounds(prev, state) {
@@ -213,6 +235,12 @@
   }
 
   app.addEventListener('click', function (e) {
+    if (e.target.closest('[data-act="avatar-toggle"]')) {
+      avatarOpen = !avatarOpen;
+      lastSig = '';
+      if (lastState) render(lastState);
+      return;
+    }
     const opt = e.target.closest('[data-opt]');
     const submit = e.target.closest('[data-submit]');
     if (!lastState || !lastState.question) return;

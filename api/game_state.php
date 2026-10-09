@@ -24,7 +24,7 @@ if (!$isHost && !$isPlayer) {
     json_error('Not authorized', 403);
 }
 
-$stmt = $pdo->prepare('SELECT id, nickname, score, team, streak FROM players WHERE game_id = ? ORDER BY score DESC, id ASC');
+$stmt = $pdo->prepare('SELECT id, nickname, score, team, streak, avatar FROM players WHERE game_id = ? ORDER BY score DESC, id ASC');
 $stmt->execute([$gameId]);
 $players = add_ranks($stmt->fetchAll());
 
@@ -69,6 +69,7 @@ if ($isHost || $showBoard) {
         'rank' => (int) $p['rank'],
         'team' => $p['team'] !== null ? (int) $p['team'] : null,
         'streak' => (int) $p['streak'],
+        'avatar' => avatar_or_default($p['avatar'], (int) $p['id']),
     ], $players);
 }
 if ($teamCount > 0 && ($isHost || $showBoard)) {
@@ -143,6 +144,7 @@ if ($isPlayer && $me !== null) {
         'team' => $me['team'] !== null ? (int) $me['team'] : null,
         'team_name' => $me['team'] !== null ? TEAM_NAMES[(int) $me['team'] - 1] : null,
         'streak' => (int) $me['streak'],
+        'avatar' => avatar_or_default($me['avatar'], (int) $me['id']),
     ];
     if (in_array($status, ['reveal', 'leaderboard', 'ended'], true)) {
         $info['rank'] = (int) $me['rank'];

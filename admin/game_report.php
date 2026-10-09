@@ -16,7 +16,7 @@ if (!$game) {
 }
 
 $stmt = $pdo->prepare(
-    'SELECT p.id, p.nickname, p.student_id, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
+    'SELECT p.id, p.nickname, p.student_id, p.avatar, p.score, COUNT(a.id) AS answered, COALESCE(SUM(a.is_correct), 0) AS correct, AVG(a.answer_time_ms) AS avg_ms
      FROM players p LEFT JOIN answers a ON a.player_id = p.id
      WHERE p.game_id = ? GROUP BY p.id ORDER BY p.score DESC, p.id ASC'
 );
@@ -78,7 +78,7 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
           <tr>
             <td class="num"><?= $i + 1 ?></td>
             <td><?= $p['student_id'] !== null ? htmlspecialchars($p['student_id']) : '–' ?></td>
-            <td><?= htmlspecialchars($p['nickname']) ?></td>
+            <td><span class="av av-xs" data-avatar="<?= htmlspecialchars(avatar_or_default($p['avatar'], (int) $p['id'])) ?>"></span> <?= htmlspecialchars($p['nickname']) ?></td>
             <td class="num"><?= (int) $p['score'] ?></td>
             <td class="num"><?= (int) $p['correct'] ?></td>
             <td class="num"><?= (int) $p['answered'] ?></td>
@@ -121,4 +121,4 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
       </table>
     </div>
   <?php endif; ?>
-<?php admin_footer(); ?>
+<?php admin_footer(['avatars.js']); ?>

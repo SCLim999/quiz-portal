@@ -28,6 +28,7 @@ if (!$game) {
 </div>
 <script src="../assets/sound.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/sound.js') ?>"></script>
 <script src="../assets/qrcode.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/qrcode.js') ?>"></script>
+<script src="../assets/avatars.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/avatars.js') ?>"></script>
 <script src="../assets/host.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/host.js') ?>"></script>
 </body>
 </html>
