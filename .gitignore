@@ -5,3 +5,6 @@
 config.local.php
 
 sessions/sess_*
+
+# Local deployment staging (contains server credentials and copies of the site)
+quiz-portal-deploy/
