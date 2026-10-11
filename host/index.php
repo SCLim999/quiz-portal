@@ -48,7 +48,7 @@ try {
   <?php else: ?>
     <div class="quiz-list">
       <?php foreach ($quizzes as $quiz): ?>
-        <div class="quiz-row">
+        <div class="quiz-row" data-quiz-id="<?= (int) $quiz['id'] ?>">
           <div>
             <div class="title"><?= htmlspecialchars($quiz['title']) ?></div>
             <div class="meta"><?= (int) $quiz['question_count'] ?> question<?= $quiz['question_count'] == 1 ? '' : 's' ?></div>
@@ -64,9 +64,11 @@ try {
                 <button type="submit" class="btn btn-sm">Host this quiz</button>
               </form>
             <?php endif; ?>
+            <a href="../admin/quiz_edit.php?id=<?= (int) $quiz['id'] ?>" class="btn btn-secondary btn-sm">Edit</a>
+            <button type="button" class="btn btn-danger btn-sm delete-quiz-btn">Delete</button>
           </div>
         </div>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
-<?php admin_footer(); ?>
+<?php admin_footer(['admin.js']); ?>

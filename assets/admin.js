@@ -230,8 +230,11 @@
       const title = row.querySelector('.title').textContent;
       if (!window.confirm('Delete "' + title + '"? This also deletes its game history and scores.')) return;
       postJson('../api/quiz_delete.php', { quiz_id: row.dataset.quizId })
-        .then(function () { row.remove(); })
-        .catch(function () { window.alert('Failed to delete quiz.'); });
+        .then(function () {
+          row.remove();
+          if (!document.querySelector('.quiz-row[data-quiz-id]')) window.location.reload();
+        })
+        .catch(function (err) { window.alert(err.message || 'Failed to delete quiz.'); });
     });
   });
 
