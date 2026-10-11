@@ -83,7 +83,7 @@ $quizzes = $pdo->query(
         <div class="quiz-row" data-quiz-id="<?= (int) $quiz['id'] ?>">
           <div>
             <div class="title"><?= htmlspecialchars($quiz['title']) ?></div>
-            <div class="meta"><?= (int) $quiz['question_count'] ?> question<?= $quiz['question_count'] == 1 ? '' : 's' ?></div>
+            <div class="meta"><?= (int) $quiz['question_count'] ?> question<?= $quiz['question_count'] == 1 ? '' : 's' ?> &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($quiz['created_at']))) ?></div>
           </div>
           <div class="actions">
             <a href="quiz_edit.php?id=<?= (int) $quiz['id'] ?>" class="btn btn-secondary btn-sm">Edit</a>
