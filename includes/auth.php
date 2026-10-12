@@ -19,6 +19,9 @@ function migrations_guard(): void
     if (in_array(basename((string) $_SERVER['SCRIPT_NAME']), ['system.php', 'backup_download.php'], true)) {
         return;
     }
+    if (!is_file(__DIR__ . '/migrations.php')) {
+        return; // update file not uploaded yet: keep the portal working
+    }
     require_once __DIR__ . '/migrations.php';
     try {
         if (migrations_up_to_date(get_pdo())) {
