@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/gameplay.php';
 
 if (empty($_SESSION['admin_id'])) {
     json_error('Not authenticated', 401);
@@ -53,7 +54,7 @@ if ($game['status'] === 'question' && isset($questionIds[$newIndex])) {
     )->execute([$gameId, $gameId, $questionIds[$newIndex]]);
 }
 
-$questionStartedAt = $newStatus === 'question' ? date('Y-m-d H:i:s') : $game['question_started_at'];
+$questionStartedAt = $newStatus === 'question' ? question_start_time() : $game['question_started_at'];
 $stmt = $pdo->prepare('UPDATE games SET status = ?, current_question_index = ?, question_started_at = ?, paused_at = NULL WHERE id = ?');
 $stmt->execute([$newStatus, $newIndex, $questionStartedAt, $gameId]);
 

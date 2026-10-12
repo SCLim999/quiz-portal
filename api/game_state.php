@@ -96,6 +96,7 @@ if (in_array($status, ['question', 'reveal'], true) && $idx >= 0 && $idx < $tota
         'option_d' => $q['option_d'],
         'time_limit_seconds' => (int) $q['time_limit_seconds'],
         'remaining_seconds' => round($remaining, 1),
+        'starts_in' => $status === 'question' ? round(game_lead_in($game), 1) : 0,
     ];
 
     if ($status === 'reveal') {

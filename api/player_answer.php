@@ -21,6 +21,10 @@ if (!empty($game['paused_at'])) {
     json_error('The game is paused.');
 }
 
+if (game_lead_in($game) > 0.3) {
+    json_error('Get ready: the question has not started yet.');
+}
+
 $stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_index');
 $stmt->execute([$game['quiz_id']]);
 $questions = $stmt->fetchAll();

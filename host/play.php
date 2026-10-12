@@ -20,6 +20,7 @@ if (!$game) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hosting: <?= htmlspecialchars($game['title']) ?> — Quiz Portal</title>
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+<link rel="stylesheet" href="../assets/fx.css?v=<?= asset_v('assets/fx.css') ?>">
 <?= scene_link() ?>
 </head>
 <body class="host-page">
@@ -27,6 +28,7 @@ if (!$game) {
   <p class="status-msg">Loading…</p>
 </div>
 <script src="../assets/sound.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/sound.js') ?>"></script>
+<script src="../assets/fx.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/fx.js') ?>"></script>
 <script src="../assets/qrcode.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/qrcode.js') ?>"></script>
 <script src="../assets/avatars.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/avatars.js') ?>"></script>
 <script src="../assets/host.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/host.js') ?>"></script>

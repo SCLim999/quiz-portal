@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/gameplay.php';
 
 if (empty($_SESSION['admin_id'])) {
     json_error('Not authenticated', 401);
@@ -54,7 +55,7 @@ switch ($action) {
         if ($next >= (int) $stmt->fetchColumn()) {
             $set("UPDATE games SET status = 'ended', paused_at = NULL WHERE id = ?", [$gameId]);
         } else {
-            $set("UPDATE games SET current_question_index = ?, question_started_at = ?, paused_at = NULL WHERE id = ?", [$next, date('Y-m-d H:i:s'), $gameId]);
+            $set("UPDATE games SET current_question_index = ?, question_started_at = ?, paused_at = NULL WHERE id = ?", [$next, question_start_time(), $gameId]);
         }
         break;
 

@@ -42,6 +42,8 @@
     correct: function () { [523, 659, 784].forEach(function (f, i) { tone(f, i * 0.1, 0.28, 'triangle', 0.14); }); },
     wrong: function () { tone(220, 0, 0.3, 'sawtooth', 0.08); tone(165, 0.16, 0.4, 'sawtooth', 0.08); },
     reveal: function () { tone(392, 0, 0.15, 'triangle', 0.12); tone(523, 0.15, 0.3, 'triangle', 0.12); },
+    count: function () { tone(520, 0, 0.14, 'triangle', 0.12); },
+    drumroll: function () { for (let i = 0; i < 26; i++) tone(110 + (i % 2) * 18, i * 0.11, 0.09, 'square', 0.02 + i * 0.0035); },
     fanfare: function () { [523, 523, 523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.14, 0.32, 'square', 0.09); }); },
   };
 

@@ -14,6 +14,7 @@ $gameId = (int) $_SESSION['player_game_id'];
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quiz Portal</title>
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
+<link rel="stylesheet" href="../assets/fx.css?v=<?= asset_v('assets/fx.css') ?>">
 <?= scene_link() ?>
 </head>
 <body class="play-page">
@@ -21,6 +22,7 @@ $gameId = (int) $_SESSION['player_game_id'];
   <p class="status-msg">Connecting…</p>
 </div>
 <script src="../assets/sound.js?v=<?= asset_v('assets/sound.js') ?>"></script>
+<script src="../assets/fx.js?v=<?= asset_v('assets/fx.js') ?>"></script>
 <script src="../assets/avatars.js?v=<?= asset_v('assets/avatars.js') ?>"></script>
 <script src="../assets/player.js?v=<?= asset_v('assets/player.js') ?>"></script>
 </body>

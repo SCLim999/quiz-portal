@@ -52,6 +52,25 @@ function game_elapsed(array $game): float
     return max(0.0, $until - strtotime($game['question_started_at']));
 }
 
+/** Seconds of "Get ready!" shown before each question's timer starts. */
+const QUESTION_LEAD_IN = 4;
+
+/** Start time to store for a question that is being shown now (the timer begins after the lead-in). */
+function question_start_time(): string
+{
+    return date('Y-m-d H:i:s', time() + QUESTION_LEAD_IN);
+}
+
+/** Seconds still left of the "Get ready!" countdown for the current question (0 once the timer is running). */
+function game_lead_in(array $game): float
+{
+    if (empty($game['question_started_at'])) {
+        return 0.0;
+    }
+    $now = !empty($game['paused_at']) ? strtotime($game['paused_at']) : microtime(true);
+    return max(0.0, strtotime($game['question_started_at']) - $now);
+}
+
 /** Adds rank (1-based, ties share a rank) to players already sorted by score. */
 function add_ranks(array $players): array
 {

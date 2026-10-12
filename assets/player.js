@@ -6,9 +6,18 @@
   const gameId = app.dataset.gameId;
   const sound = window.QuizSound || { play: function () {}, startLobby: function () {}, stopLobby: function () {} };
 
+  const fx = window.QuizFX || {
+    reduced: function () { return true; }, confetti: function () {}, rain: function () {}, fireworks: function () {},
+    countUp: function (el, from, to) { if (el) el.textContent = to; }, timerClass: function () {},
+    streakTier: function () { return 0; }, flame: function () { return ''; },
+  };
+
   const SHAPES = { a: '▲', b: '◆', c: '●', d: '■' };
   const TEAM_NAMES = ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Orange'];
 
+  let lastScreenKey = '';
+  let scoreAtQuestionStart = null;
+  let countdownTimer = null;
   let lastSig = '';
   let lastState = null;
   let lockedForQuestion = null;
@@ -77,9 +86,51 @@
     );
   }
 
-  function render(state) {
+  function isGetReady(state) {
+    return state.status === 'question' && !!state.question && state.question.starts_in > 0;
+  }
+
+  function screenKey(state) {
+    return state.status + ':' + state.current_question_index + ':' + (isGetReady(state) ? 'ready' : '');
+  }
+
+  function startCountdown(seconds) {
+    clearInterval(countdownTimer);
+    const deadline = performance.now() + seconds * 1000;
+    let shown = Math.min(3, Math.ceil(seconds));
+    sound.play('count');
+    countdownTimer = setInterval(function () {
+      const left = deadline - performance.now();
+      const n = Math.min(3, Math.ceil(left / 1000));
+      if (n !== shown && n > 0) {
+        shown = n;
+        const el = document.getElementById('gr-num');
+        if (el) {
+          el.textContent = n;
+          el.classList.remove('tick');
+          void el.offsetWidth;
+          el.classList.add('tick');
+        }
+        sound.play('count');
+      }
+      if (left <= 0) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        poll();
+      }
+    }, 80);
+  }
+
+  function fireBanner(streak) {
+    if (streak < 3) return '';
+    const tier = fx.streakTier(streak);
+    return '<div class="fire-banner tier-' + tier + '">' + fx.flame(tier) + ' On fire! ' + streak + ' in a row</div>';
+  }
+
+  function render(state, fresh) {
     const me = state.me || {};
     let html = '';
+    let afterRender = null;
 
     if (state.error || !state.status) {
       app.innerHTML =
@@ -97,6 +148,10 @@
         '<button type="button" class="btn btn-ghost" data-act="avatar-toggle">' + (avatarOpen ? 'Close' : 'Change avatar') + '</button>' +
         (avatarOpen ? '<div class="avatar-panel"><div id="avatar-picker"></div></div>' : '') +
         '<p class="status-msg">Waiting for the host to start the game…</p>';
+    } else if (isGetReady(state)) {
+      html =
+        '<div class="get-ready compact"><div class="gr-label">Get ready!</div><div class="gr-num tick" id="gr-num">' + Math.min(3, Math.ceil(state.question.starts_in)) + '</div></div>' +
+        '<p class="status-msg">Question ' + (state.current_question_index + 1) + ' of ' + state.total_questions + '</p>';
     } else if (state.status === 'question' && state.question) {
       const q = state.question;
       if (lockedForQuestion !== q.id && state.my_answer) lockedForQuestion = q.id;
@@ -122,46 +177,88 @@
         html =
           '<div class="big-result ' + (mine.is_correct ? 'correct' : 'wrong') + '">' + (mine.is_correct ? 'Correct!' : 'Incorrect') + '</div>' +
           '<div class="points-gained">+' + mine.points_awarded + ' points' + (mine.bonus_points > 0 ? ' <span class="streak-tag">+' + mine.bonus_points + ' streak bonus</span>' : '') + '</div>' +
-          (mine.is_correct && me.streak >= 2 ? '<div class="streak-line">' + me.streak + ' in a row. Keep it going!</div>' : '') +
+          (mine.is_correct && me.streak >= 3 ? fireBanner(me.streak) : '') +
+          (mine.is_correct && me.streak === 2 ? '<div class="streak-line">' + me.streak + ' in a row. Keep it going!</div>' : '') +
           (!mine.is_correct ? '<div class="points-gained">Streak reset</div>' : '');
+        if (fresh && mine.is_correct) {
+          afterRender = function () {
+            const power = Math.min(5, me.streak || 1);
+            fx.confetti({ x: 0.5, y: 0.7, count: 70 + power * 25 });
+            if (power >= 3) {
+              fx.confetti({ x: 0.1, y: 0.85, count: 50 });
+              fx.confetti({ x: 0.9, y: 0.85, count: 50 });
+            }
+          };
+        }
       } else {
         html = '<div class="big-result wrong">Time\'s up!</div><div class="points-gained">You didn\'t answer in time.</div>';
       }
       html +=
         '<div class="answer-reveal"><div class="label">Correct answer' + (correct.length > 1 ? 's' : '') + '</div>' + answerText + '</div>' +
         (q.explanation ? '<div class="explain-box"><strong>Why?</strong> ' + esc(q.explanation) + '</div>' : '') +
-        '<div class="points-gained" style="margin-top:14px;">Total score: ' + (me.score || 0) + '</div>' +
+        '<div class="points-gained" style="margin-top:14px;">Total score: <span id="total-score">' + (me.score || 0) + '</span></div>' +
         rankLine(me) + (me.team ? '<p>' + teamChip(me) + '</p>' : '');
+      if (fresh && scoreAtQuestionStart !== null) {
+        const prevAfter = afterRender;
+        afterRender = function () {
+          if (prevAfter) prevAfter();
+          fx.countUp(document.getElementById('total-score'), scoreAtQuestionStart, me.score || 0, 900, 500);
+        };
+      }
     } else if (state.status === 'leaderboard') {
       const players = state.players || [];
       html =
-        '<h1>Leaderboard</h1>' + rankLine(me) +
+        '<h1>Leaderboard</h1>' + rankLine(me) + fireBanner(me.streak || 0) +
         (state.teams && state.teams.length
           ? '<div class="team-board">' + state.teams.map(function (t, i) {
-            return '<div class="team-row team-bg-' + t.team + '"><span class="rank">#' + (i + 1) + '</span><strong>Team ' + esc(t.name) + '</strong><span class="team-score">' + t.avg + ' avg</span></div>';
+            return '<div class="team-row team-bg-' + t.team + '" style="--i:' + i + '"><span class="rank">#' + (i + 1) + '</span><strong>Team ' + esc(t.name) + '</strong><span class="team-score">' + t.avg + ' avg</span></div>';
           }).join('') + '</div>'
           : '') +
         '<ul class="leaderboard-list">' +
-        players.slice(0, 5).map(function (p) {
-          return '<li class="' + (p.id === me.id ? 'me' : '') + '"><span><span class="rank">#' + p.rank + '</span>' + av(p.avatar, 'sm') + esc(p.nickname) + '</span><span>' + p.score + '</span></li>';
+        players.slice(0, 5).map(function (p, i) {
+          return '<li class="' + (p.id === me.id ? 'me' : '') + '" style="--i:' + i + '"><span><span class="rank">#' + p.rank + '</span>' + av(p.avatar, 'sm') + esc(p.nickname) + '</span><span class="lb-score"' + (p.id === me.id ? ' id="my-lb-score"' : '') + '>' + p.score + '</span></li>';
         }).join('') +
         '</ul>' +
         '<p class="status-msg">Waiting for the next question…</p>';
+      if (fresh && scoreAtQuestionStart !== null) {
+        afterRender = function () {
+          const mine = document.getElementById('my-lb-score');
+          if (mine) fx.countUp(mine, scoreAtQuestionStart, me.score || 0, 900, 500);
+        };
+      }
     } else if (state.status === 'ended') {
       const badges = (state.badges && state.badges[me.id]) || [];
       const teamPlace = state.teams && me.team ? state.teams.findIndex(function (t) { return t.team === me.team; }) + 1 : 0;
       html =
         '<div class="me-avatar">' + av(me.avatar, 'lg') + '</div>' +
         '<h1>Game over!</h1>' +
-        '<div class="big-result correct">Final score: ' + (me.score || 0) + '</div>' +
+        '<div class="big-result correct">Final score: <span id="final-score">' + (me.score || 0) + '</span></div>' +
         '<div class="points-gained">Final rank: ' + (me.rank ? ordinal(me.rank) : '-') + (me.total_players ? ' of ' + me.total_players : '') + '</div>' +
         (teamPlace ? '<p>' + teamChip(me) + ' finished ' + ordinal(teamPlace) + '</p>' : '') +
         (badges.length ? '<div class="badge-board"><h2>Your badges</h2><div class="badge-row">' + badges.map(function (b) { return '<span class="badge-pill">' + esc(b) + '</span>'; }).join('') + '</div></div>' : '') +
         '<p style="margin-top:28px;"><a href="leave.php" class="btn">Join another game</a></p>' +
         (state.require_id ? '<p><a href="me.php" class="btn btn-ghost">My results</a></p>' : '');
+      if (fresh) {
+        afterRender = function () {
+          fx.countUp(document.getElementById('final-score'), 0, me.score || 0, 1400, 300);
+          if (me.rank && me.rank <= 3) fx.rain(3000);
+          if (me.rank === 1) fx.fireworks(5);
+        };
+      }
     }
 
+    // Entrance animations only play when the screen really changed, not on every refresh of the same screen.
+    app.classList.remove('fresh');
     app.innerHTML = html;
+    if (fresh) {
+      void app.offsetWidth;
+      app.classList.add('fresh');
+    }
+    if (state.status === 'question' && state.question) {
+      const bar = document.getElementById('timer-bar');
+      if (bar) fx.timerClass(bar, state.question.remaining_seconds, state.question.time_limit_seconds);
+    }
+    if (afterRender) afterRender();
 
     const pickerBox = document.getElementById('avatar-picker');
     if (pickerBox && window.QuizAvatars) window.QuizAvatars.picker(pickerBox, me.avatar, chooseAvatar);
@@ -182,16 +279,18 @@
     if (copy.question) {
       copy.timeUp = copy.question.remaining_seconds <= 0;
       delete copy.question.remaining_seconds;
+      copy.question.starts_in = copy.question.starts_in > 0 ? 1 : 0;
     }
     return JSON.stringify(copy) + '|' + lockedForQuestion + '|' + notice + '|' + Array.from(selected).join('') + '|' + avatarOpen;
   }
 
   function playSounds(prev, state) {
     const was = prev ? prev.status : null;
+    // The "start" sound marks the moment the countdown ends and the question timer begins.
+    if (state.status === 'question' && !isGetReady(state) && (was !== 'question' || isGetReady(prev))) sound.play('start');
     if (state.status === was) return;
     if (state.status === 'reveal' && state.my_answer) sound.play(state.my_answer.is_correct ? 'correct' : 'wrong');
     else if (state.status === 'ended') sound.play('fanfare');
-    else if (state.status === 'question') sound.play('start');
   }
 
   function poll() {
@@ -202,13 +301,26 @@
           selected = new Set();
           notice = '';
         }
+        // Remember my score as the question begins, so the results can count up from it.
+        if (state.status === 'question' && (!lastState || lastState.status !== 'question')) scoreAtQuestionStart = (state.me || {}).score || 0;
         const sig = signature(state);
         if (sig !== lastSig) {
-          render(state);
+          const key = screenKey(state);
+          render(state, key !== lastScreenKey);
+          lastScreenKey = key;
           lastSig = sig;
         } else {
           const bar = document.getElementById('timer-bar');
-          if (bar && state.question) bar.style.width = pct(state.question) + '%';
+          if (bar && state.question) {
+            bar.style.width = pct(state.question) + '%';
+            fx.timerClass(bar, state.question.remaining_seconds, state.question.time_limit_seconds);
+          }
+        }
+        if (isGetReady(state)) {
+          if (!countdownTimer) startCountdown(state.question.starts_in);
+        } else if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
         }
         playSounds(lastState, state);
         lastState = state;
