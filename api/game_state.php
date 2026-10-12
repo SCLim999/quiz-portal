@@ -102,6 +102,7 @@ if (in_array($status, ['question', 'reveal'], true) && $idx >= 0 && $idx < $tota
         $correct = question_correct_letters($q);
         $payload['correct_set'] = $correct;
         $payload['correct_option'] = $correct[0] ?? 'a';
+        $payload['explanation'] = ($q['explanation'] ?? '') !== '' ? $q['explanation'] : null;
         $stmt = $pdo->prepare('SELECT selected_option FROM answers WHERE game_id = ? AND question_id = ?');
         $stmt->execute([$gameId, $q['id']]);
         $dist = ['a' => 0, 'b' => 0, 'c' => 0, 'd' => 0];

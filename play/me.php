@@ -58,6 +58,31 @@ if ($student !== null) {
         'wins' => count(array_filter($games, fn($g) => (int) $g['rank_pos'] === 1 && (int) $g['score'] > 0)),
         'max' => $maxScore,
     ];
+
+    // Questions this student got wrong or ran out of time on in finished games, newest first.
+    $stmt = $pdo->prepare(
+        "SELECT qu.*, a.selected_option, qz.title AS quiz_title, g.created_at AS played_at
+         FROM answers a
+         JOIN players p ON p.id = a.player_id AND p.student_id = ?
+         JOIN games g ON g.id = a.game_id AND g.status = 'ended'
+         JOIN quizzes qz ON qz.id = g.quiz_id
+         JOIN questions qu ON qu.id = a.question_id
+         WHERE a.is_correct = 0
+         ORDER BY g.created_at DESC, g.id DESC, qu.order_index LIMIT 60"
+    );
+    $stmt->execute([$student['student_id']]);
+    $mistakes = $stmt->fetchAll();
+}
+
+function option_text_list(array $q, string $letters): string
+{
+    $parts = [];
+    foreach (str_split($letters) as $l) {
+        if (in_array($l, ['a', 'b', 'c', 'd'], true)) {
+            $parts[] = strtoupper($l) . '. ' . $q["option_$l"];
+        }
+    }
+    return implode(' / ', $parts);
 }
 ?>
 <!DOCTYPE html>
@@ -148,6 +173,21 @@ if ($student !== null) {
           </div>
         <?php endforeach; ?>
       </div>
+    <?php endif; ?>
+
+    <?php if (!empty($mistakes)): ?>
+      <details class="card mistakes-box">
+        <summary>Review my mistakes (<?= count($mistakes) ?>)</summary>
+        <?php foreach ($mistakes as $m): ?>
+          <div class="mistake">
+            <div class="meta"><?= htmlspecialchars($m['quiz_title']) ?> &middot; <?= htmlspecialchars(date('d M Y', strtotime($m['played_at']))) ?></div>
+            <div class="mq"><?= htmlspecialchars($m['question_text']) ?></div>
+            <div class="m-yours">Your answer: <?= $m['selected_option'] === '' || $m['selected_option'] === '-' ? '<em>no answer</em>' : htmlspecialchars(option_text_list($m, $m['selected_option'])) ?></div>
+            <div class="m-right">Correct: <?= htmlspecialchars(option_text_list($m, question_correct_letters($m))) ?></div>
+            <?php if (($m['explanation'] ?? '') !== ''): ?><div class="explain-box"><strong>Why?</strong> <?= htmlspecialchars($m['explanation']) ?></div><?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+      </details>
     <?php endif; ?>
   </div>
   <script src="../assets/avatars.js?v=<?= asset_v('assets/avatars.js') ?>"></script>

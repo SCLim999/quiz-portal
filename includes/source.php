@@ -285,6 +285,16 @@ function source_clean_text(string $t): string
     return trim($t);
 }
 
+/** The "why this is the answer" text of a source question, cleaned and capped, or null if it has none. */
+function source_explanation(array $q): ?string
+{
+    if (!is_string($q['explanation'] ?? null)) {
+        return null;
+    }
+    $text = mb_substr(source_clean_text($q['explanation']), 0, 600);
+    return $text === '' ? null : $text;
+}
+
 /** Returns the importable 4-option multiple-choice questions found in one chapter module. */
 function source_extract_chapter(string $js): array
 {
@@ -339,6 +349,7 @@ function source_extract_chapter(string $js): array
                     'prompt' => mb_substr($prompt, 0, 500),
                     'options' => array_map(fn($o) => mb_substr(source_clean_text((string) $o), 0, 200), $q['options']),
                     'answer' => $q['answer'],
+                    'explanation' => source_explanation($q),
                 ];
             } elseif (($q['type'] ?? '') === 'truefalse' && is_string($q['prompt'] ?? null) && is_bool($q['answer'] ?? null)) {
                 $prompt = source_clean_text($q['prompt']);
@@ -350,6 +361,7 @@ function source_extract_chapter(string $js): array
                     'prompt' => mb_substr($prompt, 0, 500),
                     'options' => ['True', 'False', '', ''],
                     'answer' => $q['answer'] ? 0 : 1,
+                    'explanation' => source_explanation($q),
                 ];
             }
         }

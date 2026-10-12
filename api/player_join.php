@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/students.php';
 require_once __DIR__ . '/../includes/gameplay.php';
+require_once __DIR__ . '/../includes/joinlimit.php';
 
 $pdo = get_pdo();
 $pin = preg_replace('/\D/', '', trim((string) ($_POST['pin'] ?? '')));
@@ -11,10 +12,12 @@ if (strlen($pin) !== 6) {
     json_error('Enter the 6-digit game code.');
 }
 
+join_guard($pdo);
 $stmt = $pdo->prepare("SELECT * FROM games WHERE pin = ? AND status != 'ended' ORDER BY id DESC LIMIT 1");
 $stmt->execute([$pin]);
 $game = $stmt->fetch();
 if (!$game) {
+    join_record_failure($pdo);
     json_error('No active game with that code.');
 }
 

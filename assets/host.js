@@ -174,6 +174,7 @@
         '<div class="question-text">' + esc(q.question_text) + '</div>' +
         (q.image_url ? '<img class="question-img" src="' + esc(imgSrc(q.image_url)) + '" alt="">' : '') +
         tiles(q, state) +
+        (q.explanation ? '<div class="explain-box"><strong>Why?</strong> ' + esc(q.explanation) + '</div>' : '') +
         controlBar(state, 'Show leaderboard');
     } else if (state.status === 'leaderboard') {
       const isLast = state.current_question_index + 1 >= state.total_questions;

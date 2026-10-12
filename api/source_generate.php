@@ -45,8 +45,8 @@ try {
     $quizId = (int) $pdo->lastInsertId();
 
     $stmt = $pdo->prepare(
-        'INSERT INTO questions (quiz_id, type, question_text, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO questions (quiz_id, type, question_text, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index, explanation)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     foreach ($picked as $i => $q) {
         $type = $q['type'] ?? 'mcq';
@@ -57,7 +57,7 @@ try {
         }
         $opts = array_map(fn($k) => $q['options'][$k], $order);
         $correct = 'abcd'[array_search($q['answer'], $order, true)];
-        $stmt->execute([$quizId, $type, $q['prompt'], $opts[0], $opts[1], $opts[2], $opts[3], $correct, $correct, $timeLimit, $i]);
+        $stmt->execute([$quizId, $type, $q['prompt'], $opts[0], $opts[1], $opts[2], $opts[3], $correct, $correct, $timeLimit, $i, $q['explanation'] ?? null]);
     }
     $pdo->commit();
 } catch (Throwable $e) {

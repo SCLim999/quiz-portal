@@ -23,8 +23,8 @@ try {
         ->execute([mb_substr('Copy of ' . $title, 0, 150), (int) $_SESSION['admin_id']]);
     $newId = (int) $pdo->lastInsertId();
     $pdo->prepare(
-        'INSERT INTO questions (quiz_id, type, question_text, image_url, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index)
-         SELECT ?, type, question_text, image_url, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index
+        'INSERT INTO questions (quiz_id, type, question_text, image_url, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index, explanation)
+         SELECT ?, type, question_text, image_url, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index, explanation
          FROM questions WHERE quiz_id = ?'
     )->execute([$newId, $quizId]);
     $pdo->commit();

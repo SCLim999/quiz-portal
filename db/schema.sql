@@ -28,6 +28,7 @@ CREATE TABLE questions (
   correct_set VARCHAR(4) NOT NULL DEFAULT '',
   type ENUM('mcq','tf','multi') NOT NULL DEFAULT 'mcq',
   image_url VARCHAR(300) NULL,
+  explanation TEXT NULL,
   time_limit_seconds INT NOT NULL DEFAULT 20,
   order_index INT NOT NULL DEFAULT 0,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
@@ -90,6 +91,13 @@ CREATE TABLE login_attempts (
   ip VARCHAR(45) NOT NULL,
   attempted_at DATETIME NOT NULL,
   INDEX idx_ip_time (ip, attempted_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE join_attempts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  ip VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL,
+  INDEX idx_join_ip_time (ip, attempted_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE students (

@@ -9,7 +9,40 @@ function require_admin(string $loginRelPath = 'login.php'): array
         header('Location: ' . $loginRelPath);
         exit;
     }
+    migrations_guard();
     return ['id' => (int) $_SESSION['admin_id'], 'username' => (string) $_SESSION['admin_username']];
+}
+
+/** If the database is behind the code, send the instructor to the update page instead of letting pages fail. */
+function migrations_guard(): void
+{
+    if (in_array(basename((string) $_SERVER['SCRIPT_NAME']), ['system.php', 'backup_download.php'], true)) {
+        return;
+    }
+    require_once __DIR__ . '/migrations.php';
+    try {
+        if (migrations_up_to_date(get_pdo())) {
+            return;
+        }
+    } catch (Throwable $e) {
+        return;
+    }
+    $base = rtrim(str_replace('\\', '/', dirname(dirname((string) $_SERVER['SCRIPT_NAME']))), '/');
+    header('Location: ' . $base . '/admin/system.php?pending=1');
+    exit;
+}
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_valid(): bool
+{
+    return !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''));
 }
 
 const LOGIN_MAX_FAILURES = 5;

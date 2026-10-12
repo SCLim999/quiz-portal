@@ -129,6 +129,7 @@
       }
       html +=
         '<div class="answer-reveal"><div class="label">Correct answer' + (correct.length > 1 ? 's' : '') + '</div>' + answerText + '</div>' +
+        (q.explanation ? '<div class="explain-box"><strong>Why?</strong> ' + esc(q.explanation) + '</div>' : '') +
         '<div class="points-gained" style="margin-top:14px;">Total score: ' + (me.score || 0) + '</div>' +
         rankLine(me) + (me.team ? '<p>' + teamChip(me) + '</p>' : '');
     } else if (state.status === 'leaderboard') {

@@ -73,7 +73,9 @@
         LETTERS.map(function (l) { return '<label class="chk"><input type="checkbox" class="q-correct-multi" value="' + l + '"> ' + l.toUpperCase() + '</label>'; }).join('') + '</span>' +
         '<label style="margin:0 0 0 18px;">Time limit (sec)</label>' +
         '<input type="number" class="q-time" min="5" max="120" value="' + (data.time_limit_seconds || 20) + '">' +
-        '</div>';
+        '</div>' +
+        '<label>Explanation <span class="hint-inline">(optional, shown to everyone after the answer is revealed)</span></label>' +
+        '<textarea class="q-explanation" rows="2" maxlength="600">' + escapeHtml(data.explanation) + '</textarea>';
       questionsList.appendChild(block);
 
       block.querySelector('.q-type').value = type;
@@ -159,6 +161,7 @@
         option_d: block.querySelector('.q-opt-d').value.trim(),
         correct_set: set,
         time_limit_seconds: parseInt(block.querySelector('.q-time').value, 10) || 20,
+        explanation: block.querySelector('.q-explanation').value.trim(),
       };
     }
 

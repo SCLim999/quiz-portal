@@ -68,6 +68,7 @@ function clean_question(array $q, int $n): array
         'correct_option' => $set[0],
         'correct_set' => $set,
         'image' => $image === '' ? null : $image,
+        'explanation' => ($explanation = mb_substr(trim((string) ($q['explanation'] ?? '')), 0, 600)) === '' ? null : $explanation,
         'time' => max(5, min(120, (int) ($q['time_limit_seconds'] ?? 20))),
     ];
 }
@@ -97,11 +98,11 @@ try {
     }
 
     $stmt = $pdo->prepare(
-        'INSERT INTO questions (quiz_id, type, question_text, image_url, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO questions (quiz_id, type, question_text, image_url, option_a, option_b, option_c, option_d, correct_option, correct_set, time_limit_seconds, order_index, explanation)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     foreach ($rows as $i => $r) {
-        $stmt->execute([$quizId, $r['type'], $r['text'], $r['image'], ...$r['options'], $r['correct_option'], $r['correct_set'], $r['time'], $i]);
+        $stmt->execute([$quizId, $r['type'], $r['text'], $r['image'], ...$r['options'], $r['correct_option'], $r['correct_set'], $r['time'], $i, $r['explanation']]);
     }
     $pdo->commit();
 } catch (Throwable $e) {
