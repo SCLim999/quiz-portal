@@ -64,17 +64,20 @@
 
   function optionButtons(q) {
     const letters = q.type === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd'];
+    const keys = q.type === 'tf' ? ['T', 'F'] : ['A', 'B', 'C', 'D'];
     return (
       '<div class="answer-grid' + (q.type === 'tf' ? ' two' : '') + '">' +
-      letters.map(function (l) {
+      letters.map(function (l, i) {
         const on = selected.has(l);
         return (
           '<button type="button" class="answer-btn opt-' + l + (on ? ' picked' : '') + '" data-opt="' + l + '">' +
-          '<span class="shape">' + SHAPES[l] + '</span>' + esc(q['option_' + l]) + (q.type === 'multi' && on ? ' <span class="tick">✓</span>' : '') + '</button>'
+          '<span class="shape">' + SHAPES[l] + '</span>' + esc(q['option_' + l]) + (q.type === 'multi' && on ? ' <span class="tick">✓</span>' : '') +
+          '<span class="key-hint" aria-hidden="true">' + keys[i] + '</span></button>'
         );
       }).join('') +
       '</div>' +
-      (q.type === 'multi' ? '<button type="button" class="btn submit-multi" data-submit="1"' + (selected.size ? '' : ' disabled') + '>Submit answer</button>' : '')
+      (q.type === 'multi' ? '<button type="button" class="btn submit-multi" data-submit="1"' + (selected.size ? '' : ' disabled') + '>Submit answer <span class="key-hint inline" aria-hidden="true">Enter</span></button>' : '') +
+      '<p class="kbd-tip">Tip: press ' + keys.join(', ') + ' on your keyboard' + (q.type === 'multi' ? ', then Enter to submit' : '') + '</p>'
     );
   }
 
@@ -369,6 +372,23 @@
     } else if (submit && selected.size) {
       send(Array.from(selected).sort().join(''));
     }
+  });
+
+  // Keyboard play for computers: A-D or 1-4 pick an answer (T/F for true/false), Enter submits a multi-select answer.
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!lastState || lastState.status !== 'question' || isGetReady(lastState)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'enter') {
+      const submit = app.querySelector('[data-submit]:not([disabled])');
+      if (submit && e.target === document.body) { e.preventDefault(); submit.click(); }
+      return;
+    }
+    const map = lastState.question.type === 'tf' ? { t: 'a', f: 'b', '1': 'a', '2': 'b', a: 'a', b: 'b' } : { a: 'a', b: 'b', c: 'c', d: 'd', '1': 'a', '2': 'b', '3': 'c', '4': 'd' };
+    const btn = map[key] && app.querySelector('[data-opt="' + map[key] + '"]');
+    if (btn) { e.preventDefault(); btn.click(); }
   });
 
   poll();

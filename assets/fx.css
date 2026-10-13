@@ -88,3 +88,24 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* ── Computers: keyboard hints, hover and bigger tiles (phones are unchanged) ── */
+.key-hint, .kbd-tip { display: none; }
+.play-page .answer-btn:focus-visible, .play-page .btn:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .play-page .key-hint { display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; margin-left: auto; padding: 0 6px; border-radius: 7px; background: rgba(0, 0, 0, 0.24); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.02em; }
+  .play-page .key-hint.inline { margin-left: 8px; background: rgba(0, 0, 0, 0.12); }
+  .play-page .kbd-tip { display: block; margin: 16px 0 0; font-size: 0.85rem; opacity: 0.75; }
+  .play-page button.answer-btn { cursor: pointer; transition: transform 0.12s, filter 0.12s, box-shadow 0.12s; }
+  .play-page button.answer-btn:hover { filter: brightness(1.1); transform: translateY(-3px); box-shadow: 0 9px 0 rgba(0, 0, 0, 0.18); }
+  .play-page button.answer-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18); }
+}
+@media (min-width: 1000px) {
+  .play-page #app { max-width: 980px; padding-top: 44px; }
+  .play-page .question-text.small { font-size: 1.9rem; line-height: 1.3; margin-bottom: 20px; }
+  .play-page .answer-grid { gap: 18px; }
+  .play-page .answer-btn { padding: 46px 26px; font-size: 1.3rem; }
+  .play-page .answer-grid.two .answer-btn { padding: 60px 26px; font-size: 1.6rem; }
+  .play-page .big-result { font-size: 3rem; }
+  .play-page .leaderboard-list { max-width: 640px; margin-left: auto; margin-right: auto; }
+}
