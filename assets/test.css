@@ -81,3 +81,14 @@
   .test-wrap { padding: 0; max-width: none; }
   .rv-card, .result-card, .test-head { box-shadow: none; break-inside: avoid; }
 }
+
+/* Choosing who may take a test */
+.access-card .chk { display: block; margin: 8px 0; font-weight: 600; }
+.access-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 8px; }
+.access-tools input[type=text] { width: 240px; max-width: 100%; }
+.access-tools select { width: auto; }
+.access-list { max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.access-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.access-row:last-child { border-bottom: none; }
+.access-row:hover { background: var(--primary-50); }
+.access-row small { color: var(--muted); margin-left: 6px; }

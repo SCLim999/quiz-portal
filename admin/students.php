@@ -63,7 +63,7 @@ try {
             flash_and_back('success', $row['name'] . ' was removed.');
         }
     }
-    $students = $pdo->query('SELECT id, student_id, name, email, must_change FROM students ORDER BY student_id')->fetchAll();
+    $students = $pdo->query('SELECT id, student_id, name, email, group_name, must_change FROM students ORDER BY group_name IS NULL, group_name, student_id')->fetchAll();
 } catch (PDOException $e) {
     $missingTable = true;
     $students = [];
@@ -79,7 +79,7 @@ try {
 
     <div class="card" style="margin-bottom:26px;">
       <strong>Add students</strong>
-      <p class="muted-left">One student per line (you can paste straight from a spreadsheet): <code>ID, Name</code>, or with the student's Google account: <code>ID, Name, email</code>. A list of just <code>Name, email</code> also works, and the ID is made from the email. Adding emails to students you already imported fills in their email without changing anything else. Emails are what let students take a test by signing in with Google. Each student's temporary password is their student ID in capital letters, and they must choose their own the first time they log in.</p>
+      <p class="muted-left">One student per line (you can paste straight from a spreadsheet): <code>ID, Name</code>, or with the student's Google account: <code>ID, Name, email</code>, and optionally a class or group at the end: <code>ID, Name, email, Group</code> (for example <code>Class A</code>). Groups make it quick to choose which students may take a test; listing a student again with a different group moves them. A list of just <code>Name, email</code> also works, and the ID is made from the email. Adding emails to students you already imported fills in their email without changing anything else. Emails are what let students take a test by signing in with Google. Each student's temporary password is their student ID in capital letters, and they must choose their own the first time they log in.</p>
       <form method="post">
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="import">
@@ -94,13 +94,14 @@ try {
     <?php else: ?>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Student ID</th><th>Name</th><th>Google email</th><th>Password</th><th></th></tr></thead>
+          <thead><tr><th>Student ID</th><th>Name</th><th>Google email</th><th>Group</th><th>Password</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($students as $s): ?>
             <tr>
               <td><?= htmlspecialchars($s['student_id']) ?></td>
               <td><?= htmlspecialchars($s['name']) ?></td>
               <td><?= $s['email'] ? htmlspecialchars($s['email']) : '<span class="muted-left" style="margin:0">not added</span>' ?></td>
+              <td><?= $s['group_name'] !== null && $s['group_name'] !== '' ? htmlspecialchars($s['group_name']) : '<span class="muted-left" style="margin:0">&ndash;</span>' ?></td>
               <td><span class="pill <?= (int) $s['must_change'] ? 'pill-open' : 'pill-done' ?>"><?= (int) $s['must_change'] ? 'Temporary' : 'Set by student' ?></span></td>
               <td class="row-actions">
                 <form method="post" class="inline-form" onsubmit="return confirm('Reset the password for <?= htmlspecialchars(addslashes($s['name']), ENT_QUOTES) ?> to their student ID?');">

@@ -39,6 +39,19 @@ function test_google_domain_error(string $email, ?string $allowedDomain): ?strin
     return null;
 }
 
+const TEST_NOT_ALLOWED_MESSAGE = 'You are not on the list of students who may take this test. Ask your teacher if you think this is a mistake.';
+
+/** True if this student may take the test: always when it is open to everyone, otherwise only if the teacher chose them. */
+function test_student_allowed(PDO $pdo, array $test, string $studentId): bool
+{
+    if ((int) ($test['restricted'] ?? 0) !== 1) {
+        return true;
+    }
+    $stmt = $pdo->prepare('SELECT 1 FROM test_students WHERE test_id = ? AND student_id = ?');
+    $stmt->execute([$test['id'], $studentId]);
+    return $stmt->fetchColumn() !== false;
+}
+
 /**
  * Starts, or resumes, the attempt of a student who signed in with Google. $claims are the already verified claims of
  * Google's token. One attempt per email address, so signing in again on another device shows the same test or result.
@@ -57,12 +70,16 @@ function test_google_start(PDO $pdo, array $test, array $claims): array
 
     // "Only students on my class list": the Google account must be one of the emails on the Students page.
     $student = null;
-    if ((int) ($test['roster_only'] ?? 0) === 1) {
+    $restricted = (int) ($test['restricted'] ?? 0) === 1;
+    if ((int) ($test['roster_only'] ?? 0) === 1 || $restricted) {
         $stmt = $pdo->prepare('SELECT student_id, name FROM students WHERE email = ?');
         $stmt->execute([$email]);
         $student = $stmt->fetch();
         if (!$student) {
             return ['error' => "Your Google account ($email) is not on the class list for this test. Ask your teacher to add it.", 'status' => 403, 'attempt_id' => null];
+        }
+        if ($restricted && !test_student_allowed($pdo, $test, (string) $student['student_id'])) {
+            return ['error' => TEST_NOT_ALLOWED_MESSAGE, 'status' => 403, 'attempt_id' => null];
         }
     }
 

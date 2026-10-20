@@ -192,6 +192,45 @@
   });
 
   // Once a full code is typed, ask the server whether that game needs a student login.
+  // Open game: guests join with a nickname; a link lets students with an account log in instead.
+  function removeLoginToggle() {
+    const old = $('login-toggle-row');
+    if (old) old.remove();
+  }
+
+  function setupLoginToggle(info) {
+    removeLoginToggle();
+    const row = document.createElement('p');
+    row.id = 'login-toggle-row';
+    row.className = 'link-row';
+    row.style.margin = '12px 0 0';
+    const link = document.createElement('a');
+    link.href = '#';
+    row.appendChild(link);
+    btn.parentNode.insertBefore(row, btn.nextSibling);
+
+    let loggingIn = false;
+    function paint() {
+      link.textContent = loggingIn ? 'Join as a guest with a nickname instead' : 'Have a student account? Log in instead';
+    }
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      loggingIn = !loggingIn;
+      errorEl.style.display = 'none';
+      if (loggingIn) {
+        applyMode(true);
+        if (info.google_client_id) showGoogleAlongside(info);
+        idInput.focus();
+      } else {
+        hideGoogle();
+        applyMode(false);
+        nickInput.focus();
+      }
+      paint();
+    });
+    paint();
+  }
+
   function checkGame() {
     const pin = pinInput.value.replace(/\D/g, '');
     if (pin.length !== 6 || pin === lastChecked) return;
@@ -203,6 +242,7 @@
       return;
     }
     resetPasswordStep();
+    removeLoginToggle();
     fetch('../api/game_info.php?pin=' + encodeURIComponent(pin))
       .then(function (r) { return r.json(); })
       .then(function (info) {
@@ -216,6 +256,7 @@
         const need = !!(info && info.require_id);
         applyMode(need);
         if (kind === 'game' && need && info.google_client_id) showGoogleAlongside(info);
+        if (kind === 'game' && !need && info.login_optional) setupLoginToggle(info);
         if (document.activeElement !== pinInput) (need ? idInput : nickInput).focus();
       })
       .catch(function () { /* the join request will report any problem */ });

@@ -16,7 +16,19 @@ $stmt->execute([$pin]);
 $game = $stmt->fetch();
 if ($game) {
     $needId = (int) $game['require_id'] === 1;
-    json_response(['kind' => 'game', 'require_id' => $needId, 'google_client_id' => $needId && GOOGLE_CLIENT_ID !== '' ? GOOGLE_CLIENT_ID : null]);
+    // An open game lets students log in as well (if there are student accounts or Google sign-in).
+    try {
+        $haveStudents = (int) $pdo->query('SELECT COUNT(*) FROM students')->fetchColumn() > 0;
+    } catch (PDOException $e) {
+        $haveStudents = false;
+    }
+    $loginOptional = !$needId && ($haveStudents || GOOGLE_CLIENT_ID !== '');
+    json_response([
+        'kind' => 'game',
+        'require_id' => $needId,
+        'login_optional' => $loginOptional,
+        'google_client_id' => ($needId || $loginOptional) && GOOGLE_CLIENT_ID !== '' ? GOOGLE_CLIENT_ID : null,
+    ]);
 }
 
 // Not a live game: it may be the code of a test.

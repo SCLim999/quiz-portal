@@ -84,7 +84,7 @@ try {
               <span class="meta">Add questions before hosting</span>
             <?php else: ?>
               <form method="post" action="../api/game_create.php" class="host-form">
-                <label class="chk"><input type="checkbox" name="require_id" value="1"<?= $studentCount > 0 ? ' checked' : '' ?>> Require student login</label>
+                <label class="chk" title="Unticked: anyone can join with a nickname, and students may log in too. Ticked: only students who log in can join."><input type="checkbox" name="require_id" value="1"> Login required</label>
                 <label class="chk">Teams <select name="team_count" class="mini-select"><option value="0">Off</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
                 <input type="hidden" name="quiz_id" value="<?= (int) $quiz['id'] ?>">
                 <button type="submit" class="btn btn-sm">Host this quiz</button>

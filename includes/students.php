@@ -72,10 +72,11 @@ function student_id_from_email(PDO $pdo, string $email): ?string
 function students_import(PDO $pdo, array $lines): array
 {
     $result = ['added' => 0, 'updated' => 0, 'unchanged' => 0, 'invalid' => []];
-    $byId = $pdo->prepare('SELECT id, email FROM students WHERE student_id = ?');
+    $byId = $pdo->prepare('SELECT id, email, group_name FROM students WHERE student_id = ?');
     $byEmail = $pdo->prepare('SELECT student_id FROM students WHERE email = ?');
-    $insert = $pdo->prepare('INSERT INTO students (student_id, name, email, password_hash, must_change) VALUES (?, ?, ?, ?, 1)');
+    $insert = $pdo->prepare('INSERT INTO students (student_id, name, email, group_name, password_hash, must_change) VALUES (?, ?, ?, ?, ?, 1)');
     $setEmail = $pdo->prepare('UPDATE students SET email = ? WHERE id = ?');
+    $setGroup = $pdo->prepare('UPDATE students SET group_name = ? WHERE id = ?');
 
     foreach ($lines as $line) {
         $line = trim($line);
@@ -110,9 +111,13 @@ function students_import(PDO $pdo, array $lines): array
             continue; // a header row
         }
 
+        $group = null;
         if (count($others) >= 2) {
             $id = student_normalize_id($others[0]);
             $name = $others[1];
+            if (isset($others[2])) {
+                $group = mb_substr($others[2], 0, 60); // "ID, Name, email, Group"
+            }
         } else {
             $id = $email !== null ? student_id_from_email($pdo, $email) : null;
             $name = $others[0];
@@ -126,15 +131,19 @@ function students_import(PDO $pdo, array $lines): array
         $byId->execute([$id]);
         $existing = $byId->fetch();
         if ($existing) {
+            $changed = false;
             if ($email !== null && $existing['email'] === null) {
                 $byEmail->execute([$email]);
                 if ($byEmail->fetchColumn() === false) {
                     $setEmail->execute([$email, $existing['id']]);
-                    $result['updated']++;
-                    continue;
+                    $changed = true;
                 }
             }
-            $result['unchanged']++;
+            if ($group !== null && $group !== ($existing['group_name'] ?? null)) {
+                $setGroup->execute([$group, $existing['id']]); // listing a group again moves the student to it
+                $changed = true;
+            }
+            $result[$changed ? 'updated' : 'unchanged']++;
             continue;
         }
         if ($email !== null) {
@@ -144,7 +153,7 @@ function students_import(PDO $pdo, array $lines): array
                 continue;
             }
         }
-        $insert->execute([$id, $name, $email, password_hash($id, PASSWORD_DEFAULT)]);
+        $insert->execute([$id, $name, $email, $group, password_hash($id, PASSWORD_DEFAULT)]);
         $result['added']++;
     }
     return $result;

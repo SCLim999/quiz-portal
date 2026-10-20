@@ -15,9 +15,37 @@ if (!$test) {
     die('Test not found.');
 }
 
+$flash = $_SESSION['flash'] ?? null;
+unset($_SESSION['flash']);
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_valid()) {
     $action = (string) ($_POST['action'] ?? '');
-    if ($action === 'close' || $action === 'reopen') {
+    if ($action === 'access') {
+        // Who may take this test: everyone, or only the students ticked in the list.
+        $restricted = !empty($_POST['restricted']);
+        $chosen = array_values(array_unique(array_map('strval', (array) ($_POST['students'] ?? []))));
+        $valid = [];
+        if ($chosen) {
+            $stmt = $pdo->prepare('SELECT student_id FROM students WHERE student_id IN (' . implode(',', array_fill(0, count($chosen), '?')) . ')');
+            $stmt->execute($chosen);
+            $valid = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        }
+        if ($restricted && !$valid) {
+            $_SESSION['flash'] = ['error', 'Tick at least one student, or switch back to "Every student".'];
+        } else {
+            $pdo->beginTransaction();
+            if ($restricted) { // the list is only replaced when it is in use, so switching back to everyone keeps it
+                $pdo->prepare('DELETE FROM test_students WHERE test_id = ?')->execute([$testId]);
+                $ins = $pdo->prepare('INSERT INTO test_students (test_id, student_id) VALUES (?, ?)');
+                foreach ($valid as $sid) {
+                    $ins->execute([$testId, $sid]);
+                }
+            }
+            $pdo->prepare('UPDATE tests SET restricted = ? WHERE id = ?')->execute([$restricted ? 1 : 0, $testId]);
+            $pdo->commit();
+            $_SESSION['flash'] = ['success', $restricted ? count($valid) . ' student' . (count($valid) === 1 ? '' : 's') . ' can take this test.' : 'This test is open to every student.'];
+        }
+    } elseif ($action === 'close' || $action === 'reopen') {
         $pdo->prepare('UPDATE tests SET status = ? WHERE id = ?')->execute([$action === 'close' ? 'closed' : 'open', $testId]);
     } elseif ($action === 'delete') {
         $pdo->prepare('DELETE FROM tests WHERE id = ?')->execute([$testId]);
@@ -65,7 +93,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
       <div class="muted-left" style="margin:0;">Test code</div>
       <div class="share-code"><?= htmlspecialchars($test['code']) ?></div>
       <div class="muted-left" style="margin:6px 0 0;">Link: <a href="<?= htmlspecialchars($joinUrl) ?>"><?= htmlspecialchars(preg_replace('#^https?://#', '', $joinUrl)) ?></a></div>
-      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ((int) $test['roster_only'] === 1 ? ', only students on the class list' : '') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
+      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ((int) $test['roster_only'] === 1 ? ', only students on the class list' : '') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?><?= (int) $test['restricted'] === 1 ? ' &middot; Only the students you chose can take it' : '' ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
     </div>
     <form method="post" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
       <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
@@ -73,6 +101,78 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
       <a class="btn btn-secondary btn-sm" href="test_export.php?id=<?= $testId ?>">Download CSV</a>
       <button class="btn btn-danger btn-sm" name="action" value="delete" onclick="return confirm('Delete this test and all its results? This cannot be undone.');">Delete</button>
     </form>
+  </div>
+
+  <?php if ($flash): ?><p class="<?= $flash[0] === 'success' ? 'success' : 'error' ?>"><?= htmlspecialchars($flash[1]) ?></p><?php endif; ?>
+
+  <?php
+  $accessMode = test_login_mode($test);
+  $accessStudents = $pdo->query('SELECT student_id, name, email, group_name FROM students ORDER BY group_name IS NULL, group_name, name')->fetchAll();
+  $stmtAllowed = $pdo->prepare('SELECT student_id FROM test_students WHERE test_id = ?');
+  $stmtAllowed->execute([$testId]);
+  $allowedIds = array_flip($stmtAllowed->fetchAll(PDO::FETCH_COLUMN));
+  $accessGroups = array_values(array_unique(array_filter(array_column($accessStudents, 'group_name'), fn($g) => $g !== null && $g !== '')));
+  $isRestricted = (int) $test['restricted'] === 1;
+  ?>
+  <div class="card access-card" id="access-card" style="margin-bottom:18px;">
+    <strong>Who can take this test</strong>
+    <?php if ($accessMode === 'name'): ?>
+      <p class="muted-left">This test only asks for a name, so it cannot be limited to particular students. To choose who may take it, create it with <em>Student ID and password</em> or <em>Google account</em> sign-in.</p>
+    <?php elseif (!$accessStudents): ?>
+      <p class="muted-left">No students yet. Add your class list on the <a href="students.php">Students page</a> first, then come back to choose who may take this test.</p>
+    <?php else: ?>
+      <form method="post" id="access-form">
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+        <input type="hidden" name="action" value="access">
+        <label class="chk"><input type="radio" name="restricted" value="0"<?= $isRestricted ? '' : ' checked' ?>> Every student <span class="muted-left" style="margin:0">(<?= $accessMode === 'google' ? 'any Google account allowed above' : 'anyone with a student account' ?>)</span></label>
+        <label class="chk"><input type="radio" name="restricted" value="1"<?= $isRestricted ? ' checked' : '' ?>> Only the students I choose</label>
+        <div id="access-picker" style="<?= $isRestricted ? '' : 'display:none' ?>">
+          <div class="access-tools">
+            <input type="text" id="access-search" placeholder="Search name, ID or email" aria-label="Search students">
+            <?php if ($accessGroups): ?>
+              <select id="access-group" aria-label="Show a group"><option value="">All groups</option><?php foreach ($accessGroups as $g): ?><option value="<?= htmlspecialchars($g) ?>"><?= htmlspecialchars($g) ?></option><?php endforeach; ?></select>
+            <?php endif; ?>
+            <button type="button" class="btn btn-secondary btn-sm" id="access-tick">Tick shown</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="access-untick">Untick shown</button>
+            <span id="access-count" class="muted-left" style="margin:0"></span>
+          </div>
+          <div class="access-list">
+            <?php foreach ($accessStudents as $s): ?>
+              <label class="access-row" data-group="<?= htmlspecialchars((string) $s['group_name']) ?>" data-text="<?= htmlspecialchars(strtolower($s['name'] . ' ' . $s['student_id'] . ' ' . ($s['email'] ?? ''))) ?>">
+                <input type="checkbox" name="students[]" value="<?= htmlspecialchars($s['student_id']) ?>"<?= isset($allowedIds[$s['student_id']]) ? ' checked' : '' ?>>
+                <span><strong><?= htmlspecialchars($s['name']) ?></strong> <small><?= htmlspecialchars($s['student_id']) ?><?= $s['group_name'] ? ' &middot; ' . htmlspecialchars($s['group_name']) : '' ?><?= $accessMode === 'google' && !$s['email'] ? ' &middot; <em>no Google email yet</em>' : '' ?></small></span>
+              </label>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <p><button type="submit" class="btn btn-sm">Save who can take this test</button></p>
+      </form>
+      <script>
+        (function () {
+          var form = document.getElementById('access-form');
+          var picker = document.getElementById('access-picker');
+          var rows = Array.prototype.slice.call(picker.querySelectorAll('.access-row'));
+          var search = document.getElementById('access-search');
+          var group = document.getElementById('access-group');
+          var count = document.getElementById('access-count');
+          function visible(r) { return r.style.display !== 'none'; }
+          function update() { count.textContent = rows.filter(function (r) { return r.querySelector('input').checked; }).length + ' of ' + rows.length + ' chosen'; }
+          function filter() {
+            var q = search.value.trim().toLowerCase(), g = group ? group.value : '';
+            rows.forEach(function (r) { r.style.display = (!q || r.dataset.text.indexOf(q) !== -1) && (!g || r.dataset.group === g) ? '' : 'none'; });
+          }
+          form.querySelectorAll('input[name=restricted]').forEach(function (radio) {
+            radio.addEventListener('change', function () { picker.style.display = form.querySelector('input[name=restricted]:checked').value === '1' ? '' : 'none'; });
+          });
+          search.addEventListener('input', filter);
+          if (group) group.addEventListener('change', filter);
+          document.getElementById('access-tick').addEventListener('click', function () { rows.filter(visible).forEach(function (r) { r.querySelector('input').checked = true; }); update(); });
+          document.getElementById('access-untick').addEventListener('click', function () { rows.filter(visible).forEach(function (r) { r.querySelector('input').checked = false; }); update(); });
+          picker.addEventListener('change', update);
+          update();
+        })();
+      </script>
+    <?php endif; ?>
   </div>
 
   <div class="stat-grid">

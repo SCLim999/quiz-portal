@@ -71,6 +71,11 @@ if ($mode === 'google') {
     if ((int) $student['must_change'] === 1) {
         json_response(['must_change' => true]);
     }
+    // A test limited to chosen students: a valid login is not enough, the student must be on the teacher's list.
+    if (!test_student_allowed($pdo, $test, $studentId)) {
+        login_log($pdo, 'test', 'password', $studentId, false, 'Not on the list of students for this test');
+        json_error(TEST_NOT_ALLOWED_MESSAGE, 403);
+    }
     $name = (string) $student['name'];
 
     // Logging in again (new device, lost connection) continues the same attempt, or shows its result.

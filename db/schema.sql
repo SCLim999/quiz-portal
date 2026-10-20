@@ -108,6 +108,7 @@ CREATE TABLE students (
   must_change TINYINT(1) NOT NULL DEFAULT 1,
   avatar VARCHAR(16) NULL,
   email VARCHAR(190) NULL UNIQUE,
+  group_name VARCHAR(60) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -120,6 +121,7 @@ CREATE TABLE tests (
   google_login TINYINT(1) NOT NULL DEFAULT 0,
   allowed_domain VARCHAR(100) NULL,
   roster_only TINYINT(1) NOT NULL DEFAULT 0,
+  restricted TINYINT(1) NOT NULL DEFAULT 0,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
@@ -168,4 +170,11 @@ CREATE TABLE login_log (
   INDEX idx_log_time (created_at),
   INDEX idx_log_identity (identity),
   INDEX idx_log_ip (ip)
+) ENGINE=InnoDB;
+
+CREATE TABLE test_students (
+  test_id INT NOT NULL,
+  student_id VARCHAR(20) NOT NULL,
+  PRIMARY KEY (test_id, student_id),
+  FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

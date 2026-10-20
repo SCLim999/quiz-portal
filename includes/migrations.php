@@ -68,6 +68,11 @@ function migration_list(): array
         ['id' => '011_login_log', 'title' => 'Login log', 'steps' => [
             ['create_table', 'login_log', "CREATE TABLE login_log (id BIGINT AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, area VARCHAR(12) NOT NULL, method VARCHAR(12) NOT NULL, identity VARCHAR(190) NULL, success TINYINT(1) NOT NULL DEFAULT 0, detail VARCHAR(200) NULL, ip VARCHAR(45) NOT NULL, user_agent VARCHAR(255) NULL, INDEX idx_log_time (created_at), INDEX idx_log_identity (identity), INDEX idx_log_ip (ip)) $t"],
         ]],
+        ['id' => '012_test_access', 'title' => 'Student groups and tests limited to chosen students', 'steps' => [
+            ['add_column', 'students', 'group_name', 'VARCHAR(60) NULL'],
+            ['add_column', 'tests', 'restricted', 'TINYINT(1) NOT NULL DEFAULT 0'],
+            ['create_table', 'test_students', "CREATE TABLE test_students (test_id INT NOT NULL, student_id VARCHAR(20) NOT NULL, PRIMARY KEY (test_id, student_id), FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE) $t"],
+        ]],
     ];
 }
 

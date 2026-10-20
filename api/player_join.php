@@ -22,11 +22,13 @@ if (!$game) {
 }
 
 $requireId = (int) $game['require_id'] === 1;
+// An open game takes guests with a nickname, and also students who choose to log in; "login required" takes only logins.
+$wantsLogin = $requireId || trim((string) ($_POST['credential'] ?? '')) !== '' || trim((string) ($_POST['student_id'] ?? '')) !== '';
 $studentId = null;
 $chosenAvatar = avatar_valid($_POST['avatar'] ?? null) ? (string) $_POST['avatar'] : null;
 $avatar = $chosenAvatar ?? avatar_random();
 
-if ($requireId) {
+if ($wantsLogin) {
     $credential = (string) ($_POST['credential'] ?? '');
     if ($credential !== '') {
         // Signed in with Google: the student is found by the email on the class list, no password needed.
@@ -78,7 +80,7 @@ if ($game['status'] !== 'lobby') {
     json_error('This game has already started.');
 }
 
-if (!$requireId) {
+if ($studentId === null) { // guests only: a logged-in student is identified by their student ID
     $stmt = $pdo->prepare('SELECT id FROM players WHERE game_id = ? AND nickname = ?');
     $stmt->execute([$game['id'], $nickname]);
     if ($stmt->fetch()) {
