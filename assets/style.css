@@ -532,3 +532,4 @@ html[data-theme="dark"] .rank-badge.first { background: #78350f; color: #fde68a;
 .import-help summary { cursor: pointer; color: var(--primary); font-weight: 600; }
 .import-help pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; overflow-x: auto; font-size: 0.82rem; line-height: 1.5; }
 #import-card input[type=file], #file-import-card input[type=file] { width: auto; max-width: 100%; }
+.landing-note { text-align: center; color: var(--muted); font-size: 0.82rem; margin: 8px 0 0; }

@@ -24,9 +24,11 @@ require_once __DIR__ . '/includes/db.php';
         <input class="code-input" type="text" id="pin" name="pin" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="123456" autocomplete="off" required>
         <button type="submit" class="btn btn-block">Join</button>
       </form>
+      <div class="divider">Students</div>
+      <a href="play/me.php" class="btn btn-block" style="margin-top:12px;">Student sign in</a>
+      <p class="landing-note">See your results, badges and tests.</p>
       <?php if (GOOGLE_CLIENT_ID !== ''): ?>
-        <div class="divider">Students: see your results</div>
-        <div id="student-google" class="google-wrap" data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>" data-api="api/student_google.php" data-redirect="play/me.php"></div>
+        <div id="student-google" class="google-wrap" data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>" data-api="api/student_google.php" data-redirect="play/me.php" style="margin-top:10px;"></div>
         <p id="student-google-error" class="error" style="display:none;margin-top:12px;"></p>
       <?php endif; ?>
       <div class="divider">Teachers</div>

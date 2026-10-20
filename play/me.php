@@ -104,14 +104,15 @@ function option_text_list(array $q, string $letters): string
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My results — Quiz Portal</title>
+<title>Student sign in — Quiz Portal</title>
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
 <?= scene_link() ?>
 </head>
 <?php if ($student === null): ?>
 <body class="join-page">
   <div class="join-card">
-    <h1>My results</h1>
+    <h1>Student sign in</h1>
+    <p class="muted-left" style="text-align:center;margin-top:-8px;">See your results, badges and tests.</p>
     <?php if (GOOGLE_CLIENT_ID !== ''): ?>
       <div id="student-google" class="google-wrap" data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>" data-api="../api/student_google.php" data-redirect="me.php"></div>
       <p id="student-google-error" class="error" style="display:none;margin-top:12px;"></p>
