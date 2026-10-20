@@ -15,7 +15,7 @@ $best = $pdo->query(
 )->fetch();
 
 $games = $pdo->query(
-    'SELECT g.id, g.pin, g.status, g.created_at, q.title,
+    'SELECT g.id, g.pin, g.status, g.created_at, g.timed, q.title,
             (SELECT COUNT(*) FROM players p WHERE p.game_id = g.id) AS players,
             (SELECT MAX(score) FROM players p WHERE p.game_id = g.id) AS top_score,
             (SELECT AVG(score) FROM players p WHERE p.game_id = g.id) AS avg_score,
@@ -48,7 +48,7 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
         <?php foreach ($games as $g): ?>
           <tr>
             <td><?= htmlspecialchars(date('d M Y, H:i', strtotime($g['created_at']))) ?></td>
-            <td><?= htmlspecialchars($g['title']) ?></td>
+            <td><?= htmlspecialchars($g['title']) ?><?= (int) $g['timed'] === 0 ? ' <span class="pill pill-open">No timer</span>' : '' ?></td>
             <td><?= htmlspecialchars($g['pin']) ?></td>
             <td><span class="pill pill-<?= $g['status'] === 'ended' ? 'done' : 'open' ?>"><?= $statusLabels[$g['status']] ?></span></td>
             <td class="num"><?= (int) $g['players'] ?></td>

@@ -53,7 +53,7 @@ $statusLabels = ['lobby' => 'Not started', 'question' => 'In progress', 'reveal'
 <?php admin_header('Game report', 'history', true); ?>
   <div class="list-header">
     <div>
-      <h1><?= htmlspecialchars($game['title']) ?></h1>
+      <h1><?= htmlspecialchars($game['title']) ?><?= (int) ($game['timed'] ?? 1) === 0 ? ' <span class="pill pill-open">No timer</span>' : '' ?></h1>
       <p class="muted-left">Code <?= htmlspecialchars($game['pin']) ?> &middot; <?= htmlspecialchars(date('d M Y, H:i', strtotime($game['created_at']))) ?> &middot; <?= $statusLabels[$game['status']] ?></p>
     </div>
     <?php if ($playerCount): ?><a href="game_export.php?id=<?= $gameId ?>" class="btn btn-secondary">Download CSV</a><?php endif; ?>

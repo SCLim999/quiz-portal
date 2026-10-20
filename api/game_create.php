@@ -26,8 +26,9 @@ $teamCount = max(0, min(6, (int) ($_POST['team_count'] ?? 0)));
 if ($teamCount === 1) {
     $teamCount = 2;
 }
-$stmt = $pdo->prepare("INSERT INTO games (quiz_id, pin, status, current_question_index, require_id, team_count) VALUES (?, ?, 'lobby', -1, ?, ?)");
-$stmt->execute([$quizId, $pin, $requireId, $teamCount]);
+$timed = ($_POST['timed'] ?? '1') === '0' ? 0 : 1;
+$stmt = $pdo->prepare("INSERT INTO games (quiz_id, pin, status, current_question_index, require_id, team_count, timed) VALUES (?, ?, 'lobby', -1, ?, ?, ?)");
+$stmt->execute([$quizId, $pin, $requireId, $teamCount, $timed]);
 $gameId = (int) $pdo->lastInsertId();
 
 header('Location: ../host/play.php?game=' . $gameId);

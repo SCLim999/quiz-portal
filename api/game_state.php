@@ -55,6 +55,7 @@ $response = [
     'current_question_index' => (int) $game['current_question_index'],
     'total_questions' => $totalQuestions,
     'require_id' => (int) $game['require_id'] === 1,
+    'timed' => game_is_timed($game),
     'team_count' => $teamCount,
     'locked' => (int) $game['locked'] === 1,
     'paused' => !empty($game['paused_at']),
@@ -82,7 +83,8 @@ if ($status === 'ended') {
 $idx = (int) $game['current_question_index'];
 if (in_array($status, ['question', 'reveal'], true) && $idx >= 0 && $idx < $totalQuestions) {
     $q = $questions[$idx];
-    $remaining = max(0.0, (float) $q['time_limit_seconds'] - game_elapsed($game));
+    // A no-timer game never runs out of time; clients are told the full limit and hide the timer.
+    $remaining = game_is_timed($game) ? max(0.0, (float) $q['time_limit_seconds'] - game_elapsed($game)) : (float) $q['time_limit_seconds'];
     $type = $q['type'] ?? 'mcq';
 
     $payload = [
