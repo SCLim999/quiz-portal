@@ -1,7 +1,26 @@
 <?php
 // Instructor-only diagnostics: shows what is missing or unsupported on this server, with the real error messages.
-require_once __DIR__ . '/../includes/auth.php';
-require_admin();
+// It needs only config.php (for the login session), so it still runs when other parts of the portal are broken.
+ini_set('display_errors', '1');
+error_reporting(E_ALL);
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        if (!headers_sent()) {
+            http_response_code(200); // so the browser shows this message instead of its own error page
+        }
+        echo '<pre style="background:#fee2e2;color:#7f1d1d;padding:14px;margin:16px;border-radius:8px;white-space:pre-wrap;">PHP stopped with a fatal error:
+'
+            . htmlspecialchars($e['message']) . '
+(' . basename($e['file']) . ' line ' . $e['line'] . ')</pre>';
+    }
+});
+require_once __DIR__ . '/../config.php';
+ini_set('display_errors', '1'); // config.php switches it off on the live server
+if (empty($_SESSION['admin_id'])) {
+    header('Location: login.php');
+    exit;
+}
 
 $root = dirname(__DIR__);
 $rows = [];
@@ -41,6 +60,14 @@ if ($haveImport) {
     $tries['Read the Word template back'] = fn() => count(import_file(import_template_docx(), 'template.docx')['questions']) . ' questions found';
 } else {
     check_row($rows, 'Question import code', false, 'Not tested: includes/import.php or includes/zipfile.php is missing (see above). Upload them, then reload this page.');
+}
+foreach (['db.php', 'auth.php', 'functions.php', 'migrations.php', 'gameplay.php', 'layout.php', 'joinlimit.php'] as $core) {
+    if (is_file($root . '/includes/' . $core)) {
+        $tries['Load includes/' . $core] = function () use ($root, $core) {
+            require_once $root . '/includes/' . $core;
+            return 'ok';
+        };
+    }
 }
 if (is_file($root . '/includes/tests.php')) {
     $tries['Load includes/tests.php'] = function () use ($root) {
