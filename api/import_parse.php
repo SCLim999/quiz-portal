@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/functions.php';
+
+foreach (['import.php', 'zipfile.php'] as $needed) {
+    if (!is_file(__DIR__ . '/../includes/' . $needed)) {
+        json_error('The file includes/' . $needed . ' is missing on the server. Upload it and try again.', 500);
+    }
+}
 require_once __DIR__ . '/../includes/import.php';
 
 if (empty($_SESSION['admin_id'])) {
