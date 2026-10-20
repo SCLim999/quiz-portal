@@ -67,7 +67,16 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ answers: answers }),
     })
-      .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          let data;
+          try { data = JSON.parse(text); } catch (e) {
+            // The server sent a web page instead of an answer: the submit file is missing or crashed there.
+            throw new Error('The server could not process your submission (error ' + r.status + '). Your answers are kept in this browser. Please tell your teacher.');
+          }
+          return { ok: r.ok, data: data };
+        });
+      })
       .then(function (res) {
         if (!res.ok) throw new Error(res.data.error || 'Could not submit your test.');
         finished = true;
