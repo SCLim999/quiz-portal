@@ -109,3 +109,7 @@
   .play-page .big-result { font-size: 3rem; }
   .play-page .leaderboard-list { max-width: 640px; margin-left: auto; margin-right: auto; }
 }
+.lobby-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.nick-form { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 14px auto 0; max-width: 360px; }
+.nick-form input { flex: 1; min-width: 160px; text-align: center; font-size: 1.05rem; }
+.nick-form .error-light { flex-basis: 100%; margin: 4px 0 0; }

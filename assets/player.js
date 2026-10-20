@@ -25,6 +25,8 @@
   let sending = false;
   let notice = '';
   let avatarOpen = false;
+  let nickOpen = false;
+  let nickError = '';
 
   function av(key, size) {
     return window.QuizAvatars ? window.QuizAvatars.html(key, size) : '';
@@ -144,11 +146,21 @@
     }
 
     if (state.status === 'lobby') {
+      // keep what the player has typed in the nickname box if the screen refreshes meanwhile
+      const nickBox = document.getElementById('nick-input');
+      const typedNick = nickBox ? nickBox.value : undefined;
+      const nickHadFocus = !!nickBox && document.activeElement === nickBox;
+      if (nickOpen && nickHadFocus) afterRender = function () { const b = document.getElementById('nick-input'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } };
       html =
         '<div class="me-avatar">' + av(me.avatar, 'xl') + '</div>' +
         '<div class="pin-display"><div class="label">You\'re in!</div><div class="pin-code" style="font-size:1.8rem;">' + esc(me.nickname || '') + '</div></div>' +
         (me.team ? '<p>' + teamChip(me) + '</p>' : '') +
-        '<button type="button" class="btn btn-ghost" data-act="avatar-toggle">' + (avatarOpen ? 'Close' : 'Change avatar') + '</button>' +
+        '<div class="lobby-actions"><button type="button" class="btn btn-ghost" data-act="nick-toggle">' + (nickOpen ? 'Cancel' : 'Change nickname') + '</button> ' +
+        '<button type="button" class="btn btn-ghost" data-act="avatar-toggle">' + (avatarOpen ? 'Close' : 'Change avatar') + '</button></div>' +
+        (nickOpen
+          ? '<form class="nick-form" id="nick-form"><input type="text" id="nick-input" maxlength="30" autocomplete="off" value="' + esc(typedNick !== undefined ? typedNick : (me.nickname || '')) + '" aria-label="Your nickname"><button type="submit" class="btn">Save</button>' +
+            (nickError ? '<p class="error-light">' + esc(nickError) + '</p>' : '') + '</form>'
+          : '') +
         (avatarOpen ? '<div class="avatar-panel"><div id="avatar-picker"></div></div>' : '') +
         '<p class="status-msg">Waiting for the host to start the game…</p>';
     } else if (isGetReady(state)) {
@@ -284,7 +296,7 @@
       delete copy.question.remaining_seconds;
       copy.question.starts_in = copy.question.starts_in > 0 ? 1 : 0;
     }
-    return JSON.stringify(copy) + '|' + lockedForQuestion + '|' + notice + '|' + Array.from(selected).join('') + '|' + avatarOpen;
+    return JSON.stringify(copy) + '|' + lockedForQuestion + '|' + notice + '|' + Array.from(selected).join('') + '|' + avatarOpen + '|' + nickOpen + '|' + nickError;
   }
 
   function playSounds(prev, state) {
@@ -351,6 +363,15 @@
   }
 
   app.addEventListener('click', function (e) {
+    if (e.target.closest('[data-act="nick-toggle"]')) {
+      nickOpen = !nickOpen;
+      nickError = '';
+      lastSig = '';
+      if (lastState) render(lastState);
+      const box = document.getElementById('nick-input');
+      if (box) { box.focus(); box.select(); }
+      return;
+    }
     if (e.target.closest('[data-act="avatar-toggle"]')) {
       avatarOpen = !avatarOpen;
       lastSig = '';
@@ -389,6 +410,24 @@
     const map = lastState.question.type === 'tf' ? { t: 'a', f: 'b', '1': 'a', '2': 'b', a: 'a', b: 'b' } : { a: 'a', b: 'b', c: 'c', d: 'd', '1': 'a', '2': 'b', '3': 'c', '4': 'd' };
     const btn = map[key] && app.querySelector('[data-opt="' + map[key] + '"]');
     if (btn) { e.preventDefault(); btn.click(); }
+  });
+
+  // Saving a new nickname in the lobby.
+  app.addEventListener('submit', function (e) {
+    if (e.target.id !== 'nick-form') return;
+    e.preventDefault();
+    const value = document.getElementById('nick-input').value;
+    fetch('../api/player_nickname.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'nickname=' + encodeURIComponent(value),
+    })
+      .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+      .then(function (res) {
+        if (res.ok) { nickOpen = false; nickError = ''; } else { nickError = res.data.error || 'Could not change the nickname.'; }
+      })
+      .catch(function () { nickError = 'Connection problem. Try again.'; })
+      .then(function () { lastSig = ''; return poll(); });
   });
 
   poll();
