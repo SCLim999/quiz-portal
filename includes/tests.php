@@ -55,6 +55,17 @@ function test_google_start(PDO $pdo, array $test, array $claims): array
         return ['error' => $problem, 'status' => 403, 'attempt_id' => null];
     }
 
+    // "Only students on my class list": the Google account must be one of the emails on the Students page.
+    $student = null;
+    if ((int) ($test['roster_only'] ?? 0) === 1) {
+        $stmt = $pdo->prepare('SELECT student_id, name FROM students WHERE email = ?');
+        $stmt->execute([$email]);
+        $student = $stmt->fetch();
+        if (!$student) {
+            return ['error' => "Your Google account ($email) is not on the class list for this test. Ask your teacher to add it.", 'status' => 403, 'attempt_id' => null];
+        }
+    }
+
     $stmt = $pdo->prepare('SELECT id FROM test_attempts WHERE test_id = ? AND email = ?');
     $stmt->execute([$test['id'], $email]);
     $existing = $stmt->fetchColumn();
@@ -62,12 +73,14 @@ function test_google_start(PDO $pdo, array $test, array $claims): array
         return ['error' => null, 'status' => 200, 'attempt_id' => (int) $existing];
     }
 
-    $name = trim((string) ($claims['name'] ?? ''));
+    // On the class list the student's registered name and ID are used; otherwise the name on their Google profile.
+    $name = $student ? (string) $student['name'] : trim((string) ($claims['name'] ?? ''));
     if ($name === '') {
         $name = ucfirst((string) strstr($email, '@', true));
     }
     try {
-        $pdo->prepare('INSERT INTO test_attempts (test_id, email, name) VALUES (?, ?, ?)')->execute([$test['id'], $email, mb_substr($name, 0, 60)]);
+        $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, email, name) VALUES (?, ?, ?, ?)')
+            ->execute([$test['id'], $student ? $student['student_id'] : null, $email, mb_substr($name, 0, 60)]);
     } catch (PDOException $e) {
         return ['error' => 'You have already started this test.', 'status' => 409, 'attempt_id' => null];
     }

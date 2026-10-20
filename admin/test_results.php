@@ -65,7 +65,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
       <div class="muted-left" style="margin:0;">Test code</div>
       <div class="share-code"><?= htmlspecialchars($test['code']) ?></div>
       <div class="muted-left" style="margin:6px 0 0;">Link: <a href="<?= htmlspecialchars($joinUrl) ?>"><?= htmlspecialchars(preg_replace('#^https?://#', '', $joinUrl)) ?></a></div>
-      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
+      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ((int) $test['roster_only'] === 1 ? ', only students on the class list' : '') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
     </div>
     <form method="post" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
       <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">

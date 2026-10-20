@@ -28,44 +28,21 @@ try {
 
         if ($action === 'import') {
             set_time_limit(120);
-            $added = 0;
-            $existing = 0;
-            $invalid = [];
             $lines = array_slice(preg_split('/\R/', (string) ($_POST['list'] ?? '')), 0, 500);
-            $insert = $pdo->prepare('INSERT INTO students (student_id, name, password_hash, must_change) VALUES (?, ?, ?, 1)');
-            $exists = $pdo->prepare('SELECT 1 FROM students WHERE student_id = ?');
-            foreach ($lines as $line) {
-                $line = trim($line);
-                if ($line === '') {
-                    continue;
-                }
-                $parts = preg_split('/[,;\t]+/', $line, 2);
-                $rawId = trim($parts[0], " \"'");
-                if (in_array(strtoupper($rawId), ['ID', 'STUDENT ID', 'STUDENTID', 'MATRIC', 'MATRIC NO'], true)) {
-                    continue;
-                }
-                $id = student_normalize_id($rawId);
-                $name = mb_substr(trim($parts[1] ?? '', " \"'"), 0, 60);
-                if ($id === null || $name === '') {
-                    $invalid[] = $line;
-                    continue;
-                }
-                $exists->execute([$id]);
-                if ($exists->fetchColumn()) {
-                    $existing++;
-                    continue;
-                }
-                $insert->execute([$id, $name, password_hash($id, PASSWORD_DEFAULT)]);
-                $added++;
-            }
+            $r = students_import($pdo, $lines);
+            $added = $r['added'];
+            $invalid = $r['invalid'];
             $msg = "$added student" . ($added === 1 ? '' : 's') . ' added.';
-            if ($existing) {
-                $msg .= " $existing already existed and were left unchanged.";
+            if ($r['updated']) {
+                $msg .= " Google email added to {$r['updated']} existing student" . ($r['updated'] === 1 ? '' : 's') . '.';
+            }
+            if ($r['unchanged']) {
+                $msg .= " {$r['unchanged']} already existed and were left unchanged.";
             }
             if ($invalid) {
-                $msg .= ' Skipped ' . count($invalid) . ' line(s) that were not "ID, Name": ' . implode(' | ', array_slice($invalid, 0, 3)) . (count($invalid) > 3 ? ' …' : '');
+                $msg .= ' Skipped ' . count($invalid) . ' line(s) that could not be read: ' . implode(' | ', array_slice($invalid, 0, 3)) . (count($invalid) > 3 ? ' …' : '');
             }
-            flash_and_back($added > 0 || !$invalid ? 'success' : 'error', $msg);
+            flash_and_back($added > 0 || $r['updated'] > 0 || !$invalid ? 'success' : 'error', $msg);
         }
 
         $sid = (int) ($_POST['id'] ?? 0);
@@ -86,7 +63,7 @@ try {
             flash_and_back('success', $row['name'] . ' was removed.');
         }
     }
-    $students = $pdo->query('SELECT id, student_id, name, must_change FROM students ORDER BY student_id')->fetchAll();
+    $students = $pdo->query('SELECT id, student_id, name, email, must_change FROM students ORDER BY student_id')->fetchAll();
 } catch (PDOException $e) {
     $missingTable = true;
     $students = [];
@@ -102,11 +79,11 @@ try {
 
     <div class="card" style="margin-bottom:26px;">
       <strong>Add students</strong>
-      <p class="muted-left">One student per line: <code>ID, Name</code> (you can paste straight from a spreadsheet). Each student's temporary password is their student ID in capital letters, and they must choose their own the first time they log in.</p>
+      <p class="muted-left">One student per line (you can paste straight from a spreadsheet): <code>ID, Name</code>, or with the student's Google account: <code>ID, Name, email</code>. A list of just <code>Name, email</code> also works, and the ID is made from the email. Adding emails to students you already imported fills in their email without changing anything else. Emails are what let students take a test by signing in with Google. Each student's temporary password is their student ID in capital letters, and they must choose their own the first time they log in.</p>
       <form method="post">
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="import">
-        <textarea name="list" rows="6" placeholder="VC1234567, Ali bin Ahmad&#10;VC1234568, Siti Nurhaliza" required></textarea>
+        <textarea name="list" rows="6" placeholder="VC1234567, Ali bin Ahmad, ali@student.myschool.edu.my&#10;VC1234568, Siti Nurhaliza, siti@student.myschool.edu.my" required></textarea>
         <p><button type="submit" class="btn">Add students</button></p>
       </form>
     </div>
@@ -117,12 +94,13 @@ try {
     <?php else: ?>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Student ID</th><th>Name</th><th>Password</th><th></th></tr></thead>
+          <thead><tr><th>Student ID</th><th>Name</th><th>Google email</th><th>Password</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($students as $s): ?>
             <tr>
               <td><?= htmlspecialchars($s['student_id']) ?></td>
               <td><?= htmlspecialchars($s['name']) ?></td>
+              <td><?= $s['email'] ? htmlspecialchars($s['email']) : '<span class="muted-left" style="margin:0">not added</span>' ?></td>
               <td><span class="pill <?= (int) $s['must_change'] ? 'pill-open' : 'pill-done' ?>"><?= (int) $s['must_change'] ? 'Temporary' : 'Set by student' ?></span></td>
               <td class="row-actions">
                 <form method="post" class="inline-form" onsubmit="return confirm('Reset the password for <?= htmlspecialchars(addslashes($s['name']), ENT_QUOTES) ?> to their student ID?');">

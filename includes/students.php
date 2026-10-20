@@ -34,3 +34,115 @@ function student_authenticate(PDO $pdo, string $studentId, string $password): ar
     login_clear_failures($pdo, $key);
     return [$student, null];
 }
+
+/** A usable Google/school email address in lower case, or null. */
+function student_clean_email(string $raw): ?string
+{
+    $e = strtolower(trim($raw, " \t\"'<>"));
+    return filter_var($e, FILTER_VALIDATE_EMAIL) && strlen($e) <= 190 ? $e : null;
+}
+
+/** A student ID made from an email address ("ali.hassan@school.edu" becomes "ALI-HASSAN"), for lists that have no IDs. */
+function student_id_from_email(PDO $pdo, string $email): ?string
+{
+    $base = strtoupper(substr((string) preg_replace('/[^A-Za-z0-9]+/', '-', (string) strstr($email, '@', true)), 0, 17));
+    $base = trim($base, '-');
+    if (strlen($base) < 3) {
+        return null;
+    }
+    $exists = $pdo->prepare('SELECT 1 FROM students WHERE student_id = ?');
+    for ($n = 0; $n < 50; $n++) {
+        $id = $n === 0 ? $base : $base . '-' . ($n + 1);
+        $exists->execute([$id]);
+        if (!$exists->fetchColumn()) {
+            return $id;
+        }
+    }
+    return null;
+}
+
+/**
+ * Adds students from pasted lines. Each line has a name and optionally a student ID and a Google email, separated by
+ * commas, semicolons or tabs: "ID, Name, email" or "Name, email" (the ID is then made from the email) or "ID, Name".
+ * A student who already exists keeps their password; a missing email is filled in. Returns counts and the lines it could not read.
+ */
+function students_import(PDO $pdo, array $lines): array
+{
+    $result = ['added' => 0, 'updated' => 0, 'unchanged' => 0, 'invalid' => []];
+    $byId = $pdo->prepare('SELECT id, email FROM students WHERE student_id = ?');
+    $byEmail = $pdo->prepare('SELECT student_id FROM students WHERE email = ?');
+    $insert = $pdo->prepare('INSERT INTO students (student_id, name, email, password_hash, must_change) VALUES (?, ?, ?, ?, 1)');
+    $setEmail = $pdo->prepare('UPDATE students SET email = ? WHERE id = ?');
+
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            continue;
+        }
+        $email = null;
+        $others = [];
+        foreach (preg_split('/[,;\t]+/', $line) as $token) {
+            $token = trim($token, " \"'");
+            if ($token === '') {
+                continue;
+            }
+            if (strpos($token, '@') !== false) {
+                $email = student_clean_email($token);
+                if ($email === null) {
+                    $others = [];
+                    break;
+                }
+            } else {
+                $others[] = $token;
+            }
+        }
+        if (!$others) {
+            $result['invalid'][] = $line;
+            continue;
+        }
+        if (count($others) === 1 && $email === null && in_array(strtoupper($others[0]), ['ID', 'NAME', 'EMAIL'], true)) {
+            continue; // a header row
+        }
+        if (in_array(strtoupper($others[0]), ['ID', 'STUDENT ID', 'STUDENTID', 'MATRIC', 'MATRIC NO', 'NAME'], true)) {
+            continue; // a header row
+        }
+
+        if (count($others) >= 2) {
+            $id = student_normalize_id($others[0]);
+            $name = $others[1];
+        } else {
+            $id = $email !== null ? student_id_from_email($pdo, $email) : null;
+            $name = $others[0];
+        }
+        $name = mb_substr($name, 0, 60);
+        if ($id === null || $name === '') {
+            $result['invalid'][] = $line;
+            continue;
+        }
+
+        $byId->execute([$id]);
+        $existing = $byId->fetch();
+        if ($existing) {
+            if ($email !== null && $existing['email'] === null) {
+                $byEmail->execute([$email]);
+                if ($byEmail->fetchColumn() === false) {
+                    $setEmail->execute([$email, $existing['id']]);
+                    $result['updated']++;
+                    continue;
+                }
+            }
+            $result['unchanged']++;
+            continue;
+        }
+        if ($email !== null) {
+            $byEmail->execute([$email]);
+            if ($byEmail->fetchColumn() !== false) {
+                $result['invalid'][] = $line . ' (that email is already on another student)';
+                continue;
+            }
+        }
+        $insert->execute([$id, $name, $email, password_hash($id, PASSWORD_DEFAULT)]);
+        $result['added']++;
+    }
+    return $result;
+}

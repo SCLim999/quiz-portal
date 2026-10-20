@@ -107,6 +107,7 @@ CREATE TABLE students (
   password_hash VARCHAR(255) NOT NULL,
   must_change TINYINT(1) NOT NULL DEFAULT 1,
   avatar VARCHAR(16) NULL,
+  email VARCHAR(190) NULL UNIQUE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -118,6 +119,7 @@ CREATE TABLE tests (
   pass_mark TINYINT NOT NULL DEFAULT 50,
   google_login TINYINT(1) NOT NULL DEFAULT 0,
   allowed_domain VARCHAR(100) NULL,
+  roster_only TINYINT(1) NOT NULL DEFAULT 0,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE

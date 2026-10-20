@@ -26,12 +26,21 @@ $login = (string) ($_POST['login'] ?? (!empty($_POST['require_id']) ? 'id' : 'na
 $requireId = $login === 'id' ? 1 : 0;
 $googleLogin = 0;
 $domain = null;
+$rosterOnly = 0;
 if ($login === 'google') {
     if (GOOGLE_CLIENT_ID === '') {
         http_response_code(400);
         die('Google sign-in is not set up on this server yet (GOOGLE_CLIENT_ID is missing in config.local.php).');
     }
     $googleLogin = 1;
+    if (!empty($_POST['roster_only'])) {
+        $withEmail = (int) $pdo->query('SELECT COUNT(*) FROM students WHERE email IS NOT NULL')->fetchColumn();
+        if ($withEmail === 0) {
+            http_response_code(400);
+            die('No student has a Google email yet. Add your class list with emails on the Students page first, or untick "Only students on my class list".');
+        }
+        $rosterOnly = 1;
+    }
     $rawDomain = trim((string) ($_POST['allowed_domain'] ?? ''));
     if ($rawDomain !== '') {
         $domain = test_clean_domain($rawDomain);
@@ -43,8 +52,8 @@ if ($login === 'google') {
 }
 $code = test_generate_code($pdo);
 
-$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain) VALUES (?, ?, ?, ?, ?, ?)')
-    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain]);
+$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain, roster_only) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain, $rosterOnly]);
 
 header('Location: ../admin/test_results.php?id=' . (int) $pdo->lastInsertId() . '&new=1');
 exit;

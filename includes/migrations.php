@@ -60,6 +60,11 @@ function migration_list(): array
             ['add_column', 'test_attempts', 'email', 'VARCHAR(190) NULL'],
             ['add_index', 'test_attempts', 'uniq_email_per_test', 'UNIQUE KEY uniq_email_per_test (test_id, email)'],
         ]],
+        ['id' => '010_class_list_email', 'title' => 'Google emails on the class list', 'steps' => [
+            ['add_column', 'students', 'email', 'VARCHAR(190) NULL'],
+            ['add_index', 'students', 'uniq_student_email', 'UNIQUE KEY uniq_student_email (email)'],
+            ['add_column', 'tests', 'roster_only', 'TINYINT(1) NOT NULL DEFAULT 0'],
+        ]],
     ];
 }
 
