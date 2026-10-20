@@ -55,22 +55,16 @@ function game_elapsed(array $game): float
 /** Seconds of "Get ready!" shown before each question's timer starts. */
 const QUESTION_LEAD_IN = 4;
 
-/** Games are timed unless the host chose "No timer" (older games and a not-yet-updated database count as timed). */
-function game_is_timed(array $game): bool
+/** Start time to store for a question that is being shown now (the timer begins after the lead-in). */
+function question_start_time(): string
 {
-    return (int) ($game['timed'] ?? 1) === 1;
-}
-
-/** Start time to store for a question that is being shown now (a timed game starts its timer after the lead-in). */
-function question_start_time(bool $timed = true): string
-{
-    return date('Y-m-d H:i:s', time() + ($timed ? QUESTION_LEAD_IN : 0));
+    return date('Y-m-d H:i:s', time() + QUESTION_LEAD_IN);
 }
 
 /** Seconds still left of the "Get ready!" countdown for the current question (0 once the timer is running). */
 function game_lead_in(array $game): float
 {
-    if (empty($game['question_started_at']) || !game_is_timed($game)) {
+    if (empty($game['question_started_at'])) {
         return 0.0;
     }
     $now = !empty($game['paused_at']) ? strtotime($game['paused_at']) : microtime(true);
@@ -141,11 +135,9 @@ function pick_team(PDO $pdo, int $gameId, int $teamCount): ?int
 /** Badges earned in one game: map of player id => list of badge labels. */
 function compute_game_badges(PDO $pdo, int $gameId): array
 {
-    $stmt = $pdo->prepare('SELECT * FROM games WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT quiz_id FROM games WHERE id = ?');
     $stmt->execute([$gameId]);
-    $gameRow = $stmt->fetch() ?: [];
-    $quizId = (int) ($gameRow['quiz_id'] ?? 0);
-    $timed = game_is_timed($gameRow);
+    $quizId = (int) $stmt->fetchColumn();
     $stmt = $pdo->prepare('SELECT COUNT(*) FROM questions WHERE quiz_id = ?');
     $stmt->execute([$quizId]);
     $qCount = (int) $stmt->fetchColumn();
@@ -175,7 +167,7 @@ function compute_game_badges(PDO $pdo, int $gameId): array
             }
         }
     }
-    if ($timed && $fastest && count($rows) >= 2) {
+    if ($fastest && count($rows) >= 2) {
         $badges[(int) $fastest['id']][] = 'Speedster';
     }
 

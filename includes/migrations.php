@@ -49,9 +49,6 @@ function migration_list(): array
         ['id' => '007_join_limit', 'title' => 'Game code guessing limit', 'steps' => [
             ['create_table', 'join_attempts', "CREATE TABLE join_attempts (id INT AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(45) NOT NULL, attempted_at DATETIME NOT NULL, INDEX idx_join_ip_time (ip, attempted_at)) $t"],
         ]],
-        ['id' => '008_timed_games', 'title' => 'Timed and no-timer games', 'steps' => [
-            ['add_column', 'games', 'timed', 'TINYINT(1) NOT NULL DEFAULT 1'],
-        ]],
     ];
 }
 

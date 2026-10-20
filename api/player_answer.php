@@ -47,11 +47,10 @@ if ($stmt->fetch()) {
 
 $elapsed = $game['question_started_at'] ? game_elapsed($game) : (float) $q['time_limit_seconds'];
 // 2s grace covers network delay and the start time being stored in whole seconds.
-$timed = game_is_timed($game);
-if ($timed && $elapsed > (float) $q['time_limit_seconds'] + 2.0) {
+if ($elapsed > (float) $q['time_limit_seconds'] + 2.0) {
     json_error('Time is up for this question.');
 }
-$elapsed = max(0.0, min($elapsed, $timed ? (float) $q['time_limit_seconds'] : 3600.0));
+$elapsed = max(0.0, min($elapsed, (float) $q['time_limit_seconds']));
 $isCorrect = $selected === question_correct_letters($q);
 
 $pdo->beginTransaction();
@@ -63,8 +62,7 @@ try {
         throw new RuntimeException('Player not found');
     }
 
-    // No-timer games pay a flat 1000 for a correct answer (no speed bonus); the streak bonus still applies.
-    $base = $timed ? calculate_points($isCorrect, (int) $q['time_limit_seconds'], $elapsed) : ($isCorrect ? 1000 : 0);
+    $base = calculate_points($isCorrect, (int) $q['time_limit_seconds'], $elapsed);
     $bonus = $isCorrect ? streak_bonus((int) $player['streak']) : 0;
     $points = $base + $bonus;
     $newStreak = $isCorrect ? (int) $player['streak'] + 1 : 0;

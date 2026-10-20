@@ -54,7 +54,7 @@ if ($game['status'] === 'question' && isset($questionIds[$newIndex])) {
     )->execute([$gameId, $gameId, $questionIds[$newIndex]]);
 }
 
-$questionStartedAt = $newStatus === 'question' ? question_start_time(game_is_timed($game)) : $game['question_started_at'];
+$questionStartedAt = $newStatus === 'question' ? question_start_time() : $game['question_started_at'];
 $stmt = $pdo->prepare('UPDATE games SET status = ?, current_question_index = ?, question_started_at = ?, paused_at = NULL WHERE id = ?');
 $stmt->execute([$newStatus, $newIndex, $questionStartedAt, $gameId]);
 

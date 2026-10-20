@@ -159,9 +159,8 @@
       const q = state.question;
       if (lockedForQuestion !== q.id && state.my_answer) lockedForQuestion = q.id;
       const locked = lockedForQuestion === q.id;
-      const timed = state.timed !== false;
-      const timeUp = timed && q.remaining_seconds <= 0;
-      const bar = !timed ? '' : '<div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:' + pct(q) + '%"></div></div>';
+      const timeUp = q.remaining_seconds <= 0;
+      const bar = '<div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:' + pct(q) + '%"></div></div>';
 
       if (state.paused) {
         html = '<div class="paused-banner">Game paused by the host</div>' + questionHead(q) + '<p class="status-msg">Hang on…</p>';
@@ -170,7 +169,7 @@
       } else if (timeUp) {
         html = '<div class="big-result wrong">Time\'s up!</div><p class="status-msg">Waiting for the results…</p>';
       } else {
-        html = bar + (timed ? '' : '<p class="muted-light">No timer: answer when you are ready.</p>') + questionHead(q) + (notice ? '<p class="error-light">' + esc(notice) + '</p>' : '') + optionButtons(q);
+        html = bar + questionHead(q) + (notice ? '<p class="error-light">' + esc(notice) + '</p>' : '') + optionButtons(q);
       }
     } else if (state.status === 'reveal' && state.question) {
       const q = state.question;
@@ -195,9 +194,7 @@
           };
         }
       } else {
-        html = state.timed === false
-          ? '<div class="big-result wrong">No answer</div><div class="points-gained">You did not answer this question.</div>'
-          : '<div class="big-result wrong">Time\'s up!</div><div class="points-gained">You didn\'t answer in time.</div>';
+        html = '<div class="big-result wrong">Time\'s up!</div><div class="points-gained">You didn\'t answer in time.</div>';
       }
       html +=
         '<div class="answer-reveal"><div class="label">Correct answer' + (correct.length > 1 ? 's' : '') + '</div>' + answerText + '</div>' +

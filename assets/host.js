@@ -226,7 +226,6 @@
         '<div class="note-row">' +
         (state.require_id ? '<span class="lobby-note">Students log in with their student ID</span>' : '') +
         (byTeam ? '<span class="lobby-note">' + state.team_count + ' teams</span>' : '') +
-        (state.timed === false ? '<span class="lobby-note">No timer</span>' : '') +
         (state.locked ? '<span class="lobby-note warn">Room locked</span>' : '') +
         '</div>' +
         '<p class="ready-count"><span class="count-num' + (lastReadyCount !== null && lastReadyCount !== players.length ? ' bump' : '') + '">' + players.length + '</span> player' + (players.length === 1 ? '' : 's') + ' ready</p>' +
@@ -253,22 +252,20 @@
         '<div class="host-controls"><button type="button" class="btn btn-ghost" data-act="control" data-do="end">End game</button></div>';
     } else if (state.status === 'question' && state.question) {
       const q = state.question;
-      const timed = state.timed !== false;
       const pct = Math.max(0, Math.min(100, (q.remaining_seconds / q.time_limit_seconds) * 100));
       html =
         '<p class="muted-light">Question ' + (state.current_question_index + 1) + ' of ' + state.total_questions +
-        (timed ? '' : ' &middot; No timer') +
         (q.type === 'multi' ? ' &middot; Select all that apply' : '') + '</p>' +
         (state.paused ? '<div class="paused-banner">Game paused</div>' : '') +
         '<div class="question-text">' + esc(q.question_text) + '</div>' +
         (q.image_url ? '<img class="question-img" src="' + esc(imgSrc(q.image_url)) + '" alt="">' : '') +
-        (timed ? '<div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:' + pct + '%"></div></div>' : '') +
+        '<div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:' + pct + '%"></div></div>' +
         tiles(q, state) +
-        '<p class="answered-note' + (timed ? '' : ' big') + '">' + (state.answered_count || 0) + ' of ' + (state.player_count || 0) + ' answered</p>' +
+        '<p class="answered-note">' + (state.answered_count || 0) + ' of ' + (state.player_count || 0) + ' answered</p>' +
         controlBar(state, 'Show results',
-          (timed ? '<button type="button" class="btn btn-ghost" data-act="control" data-do="' + (state.paused ? 'resume' : 'pause') + '">' + (state.paused ? 'Resume' : 'Pause') + '</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="control" data-do="' + (state.paused ? 'resume' : 'pause') + '">' + (state.paused ? 'Resume' : 'Pause') + '</button>' +
           '<button type="button" class="btn btn-ghost" data-act="control" data-do="skip">Skip question</button>') +
-        '<label class="auto-toggle"><input type="checkbox" id="auto-toggle"' + (auto ? ' checked' : '') + '> Auto-advance when everyone has answered' + (timed ? ' or time is up' : '') + '</label>';
+        '<label class="auto-toggle"><input type="checkbox" id="auto-toggle"' + (auto ? ' checked' : '') + '> Auto-advance when everyone has answered or time is up</label>';
     } else if (state.status === 'reveal' && state.question) {
       const q = state.question;
       html =
@@ -373,7 +370,7 @@
     if (state.status === 'question' && !isGetReady(state) && (!prev || prev.status !== 'question' || isGetReady(prev))) {
       sound.play('start');
     }
-    if (state.status === 'question' && state.timed !== false && !state.paused && state.question && !isGetReady(state)) {
+    if (state.status === 'question' && !state.paused && state.question && !isGetReady(state)) {
       const left = Math.ceil(state.question.remaining_seconds);
       if (left <= 5 && left > 0 && left !== lastTickSecond) {
         lastTickSecond = left;
@@ -385,7 +382,7 @@
   function autoAdvance(state) {
     if (!auto || busy || state.status !== 'question' || state.paused || !state.question || isGetReady(state)) return;
     const everyoneDone = state.player_count > 0 && state.answered_count >= state.player_count;
-    if (everyoneDone || (state.timed !== false && state.question.remaining_seconds <= 0)) advance();
+    if (everyoneDone || state.question.remaining_seconds <= 0) advance();
   }
 
   function poll() {
