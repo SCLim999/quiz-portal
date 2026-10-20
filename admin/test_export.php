@@ -44,14 +44,14 @@ fputcsv($out, ['Test', $test['title']]);
 fputcsv($out, ['Code', $test['code']]);
 fputcsv($out, ['Pass mark (%)', $test['pass_mark']]);
 fputcsv($out, []);
-$head = ['Student ID', 'Email', 'Name', 'Score', 'Out of', 'Percent', 'Grade', 'Result', 'Submitted'];
+$head = ['Student ID', 'Email', 'Name', 'Score', 'Out of', 'Percent', 'Grade', 'Result', 'Submitted', 'Time taken (min:sec)', 'Time ran out'];
 for ($i = 1; $i <= $maxQ; $i++) {
     $head[] = 'Q' . $i;
 }
 fputcsv($out, $head);
 foreach ($attempts as $a) {
     $g = test_grade((int) $a['score'], (int) $a['total'], (int) $test['pass_mark']);
-    $row = [csv_safe((string) ($a['student_id'] ?? '')), csv_safe((string) ($a['email'] ?? '')), csv_safe((string) $a['name']), (int) $a['score'], (int) $a['total'], $g['pct'], $g['letter'], $g['passed'] ? 'Pass' : 'Fail', $a['submitted_at']];
+    $row = [csv_safe((string) ($a['student_id'] ?? '')), csv_safe((string) ($a['email'] ?? '')), csv_safe((string) $a['name']), (int) $a['score'], (int) $a['total'], $g['pct'], $g['letter'], $g['passed'] ? 'Pass' : 'Fail', $a['submitted_at'], test_format_duration((int) (strtotime($a['submitted_at']) - strtotime($a['started_at']))), (int) $a['timed_out'] === 1 ? 'Yes' : 'No'];
     for ($i = 0; $i < $maxQ; $i++) {
         $row[] = $perQuestion[(int) $a['id']][$i] ?? '';
     }

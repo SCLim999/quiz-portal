@@ -39,7 +39,7 @@ check_row($rows, 'Upload limit', true, 'upload_max_filesize ' . ini_get('upload_
 $expected = [
     'includes/auth.php', 'includes/db.php', 'includes/functions.php', 'includes/gameplay.php', 'includes/layout.php', 'includes/migrations.php',
     'includes/tests.php', 'includes/import.php', 'includes/zipfile.php', 'includes/loginlog.php', 'includes/backup.php', 'includes/joinlimit.php', 'includes/google.php',
-    'api/import_parse.php', 'api/test_create.php', 'api/test_join.php', 'api/test_submit.php', 'api/game_info.php',
+    'api/import_parse.php', 'api/test_create.php', 'api/test_join.php', 'api/test_submit.php', 'api/test_save.php', 'api/game_info.php',
     'admin/import_template.php', 'admin/tests.php', 'admin/test_results.php', 'admin/test_attempt.php', 'admin/test_export.php', 'admin/system.php', 'admin/login_logs.php', 'admin/login_logs_export.php',
     'test/take.php', 'assets/test.css', 'assets/test.js', 'assets/admin.js', 'assets/join.js',
 ];

@@ -20,7 +20,7 @@ if ($attemptId === 0) {
 }
 
 $stmt = $pdo->prepare(
-    'SELECT a.*, t.code, t.pass_mark, t.status AS test_status, t.quiz_id, q.title
+    'SELECT a.*, t.code, t.pass_mark, t.status AS test_status, t.quiz_id, t.time_limit_minutes, q.title
      FROM test_attempts a JOIN tests t ON t.id = a.test_id JOIN quizzes q ON q.id = t.quiz_id WHERE a.id = ?'
 );
 $stmt->execute([$attemptId]);
@@ -30,6 +30,16 @@ if (!$attempt) {
     header('Location: ../play/index.php');
     exit;
 }
+
+// Time ran out while the student was away (browser closed): finish the test now from the progress that was saved.
+$limitMinutes = test_time_limit_minutes($attempt);
+$deadline = test_attempt_deadline($attempt, $attempt);
+if ($attempt['submitted_at'] === null && $deadline !== null && time() > $deadline + TEST_TIME_GRACE_SECONDS) {
+    test_expire_attempts($pdo, ['id' => $attempt['test_id'], 'quiz_id' => $attempt['quiz_id'], 'time_limit_minutes' => $attempt['time_limit_minutes']]);
+    $stmt->execute([$attemptId]);
+    $attempt = $stmt->fetch();
+}
+$secondsLeft = $deadline === null ? null : max(0, $deadline - time());
 
 $submitted = $attempt['submitted_at'] !== null;
 $questions = $answers = [];
@@ -66,6 +76,9 @@ foreach ($answers as $a) {
     <div class="th-kicker">Test</div>
     <h1><?= htmlspecialchars($attempt['title']) ?></h1>
     <p class="th-who"><?= htmlspecialchars($attempt['name']) ?><?= ($attempt['student_id'] ?? $attempt['email']) ? ' &middot; ' . htmlspecialchars((string) ($attempt['student_id'] ?? $attempt['email'])) : '' ?></p>
+    <?php if (!$submitted && $questions && $limitMinutes !== null): ?>
+      <p class="time-note"><strong>Time limit: <?= (int) $limitMinutes ?> minutes.</strong> Your time started when you opened the test and cannot be paused. The test is submitted for you when the time is up, so keep an eye on the timer at the bottom.</p>
+    <?php endif; ?>
     <?php if (!$submitted && $questions): ?>
       <p class="hint">Answer every question, then press <strong>Submit test</strong> at the bottom. You will see your mark, the correct answers and feedback straight away. You can only submit once.</p>
     <?php endif; ?>
@@ -83,7 +96,7 @@ foreach ($answers as $a) {
         <span class="grade-badge grade-<?= strtolower($grade['letter']) ?>">Grade <?= $grade['letter'] ?></span>
         <span class="pill <?= $grade['passed'] ? 'pill-done' : 'pill-low' ?>"><?= $grade['passed'] ? 'Pass' : 'Not yet passed' ?></span>
       </div>
-      <p class="rc-meta"><?= (int) $attempt['score'] ?> correct &middot; <?= $wrong ?> incorrect &middot; <?= $blank ?> not answered<br>Pass mark: <?= (int) $attempt['pass_mark'] ?>% &middot; Submitted <?= htmlspecialchars(date('d M Y, H:i', strtotime($attempt['submitted_at']))) ?></p>
+      <p class="rc-meta"><?= (int) $attempt['score'] ?> correct &middot; <?= $wrong ?> incorrect &middot; <?= $blank ?> not answered<?= (int) $attempt['timed_out'] === 1 ? '<br><strong>The time limit ran out, so the test was submitted automatically.</strong>' : '' ?><?= $limitMinutes !== null ? '<br>Time taken: ' . test_format_duration((int) (strtotime($attempt['submitted_at']) - strtotime($attempt['started_at']))) . ' of ' . (int) $limitMinutes . ' minutes' : '' ?><br>Pass mark: <?= (int) $attempt['pass_mark'] ?>% &middot; Submitted <?= htmlspecialchars(date('d M Y, H:i', strtotime($attempt['submitted_at']))) ?></p>
     </div>
   </section>
   <div class="result-actions">
@@ -98,7 +111,7 @@ foreach ($answers as $a) {
   <p><a class="btn btn-secondary btn-sm" href="../play/leave.php">Back</a></p></section>
 
 <?php else: ?>
-  <form id="test-form" data-attempt="<?= (int) $attempt['id'] ?>" data-total="<?= count($questions) ?>" autocomplete="off">
+  <form id="test-form" data-attempt="<?= (int) $attempt['id'] ?>" data-total="<?= count($questions) ?>" data-seconds-left="<?= $secondsLeft === null ? '' : (int) $secondsLeft ?>" data-draft="<?= htmlspecialchars((string) ($attempt['draft'] ?? '')) ?>" autocomplete="off">
     <?php foreach ($questions as $i => $q):
         $multi = ($q['type'] ?? 'mcq') === 'multi';
         $letters = ($q['type'] ?? 'mcq') === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd']; ?>
@@ -119,6 +132,7 @@ foreach ($answers as $a) {
     <?php endforeach; ?>
   </form>
   <div class="test-bar">
+    <?php if ($limitMinutes !== null): ?><span id="tb-timer" class="tb-timer" aria-live="off">Time left: <strong id="tb-time">--:--</strong></span><?php endif; ?>
     <span id="tb-progress">0 of <?= count($questions) ?> answered</span>
     <span id="tb-error" class="error" style="display:none"></span>
     <button type="button" class="btn" id="submit-btn">Submit test</button>

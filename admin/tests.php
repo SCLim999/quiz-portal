@@ -7,7 +7,7 @@ require_admin();
 $pdo = get_pdo();
 
 $tests = $pdo->query(
-    'SELECT t.id, t.code, t.status, t.require_id, t.google_login, t.allowed_domain, t.pass_mark, t.restricted, t.created_at, q.title,
+    'SELECT t.id, t.code, t.status, t.require_id, t.google_login, t.allowed_domain, t.pass_mark, t.restricted, t.time_limit_minutes, t.created_at, q.title,
             (SELECT COUNT(*) FROM test_students ts WHERE ts.test_id = t.id) AS chosen,
             (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id) AS started,
             (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.submitted_at IS NOT NULL) AS submitted,
@@ -23,7 +23,7 @@ $tests = $pdo->query(
   <?php else: ?>
     <div class="card" style="padding:0;overflow-x:auto;">
       <table class="data-table">
-        <thead><tr><th>Created</th><th>Quiz</th><th>Code</th><th>Status</th><th class="num">Submitted</th><th class="num">Average</th><th>Login</th><th></th></tr></thead>
+        <thead><tr><th>Created</th><th>Quiz</th><th>Code</th><th>Status</th><th class="num">Submitted</th><th class="num">Average</th><th>Login</th><th>Time limit</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($tests as $t): ?>
           <tr>
@@ -34,6 +34,7 @@ $tests = $pdo->query(
             <td class="num"><?= (int) $t['submitted'] ?> of <?= (int) $t['started'] ?></td>
             <td class="num"><?= $t['avg_pct'] !== null ? test_pct_text((float) $t['avg_pct']) : '–' ?></td>
             <td><?php $m = test_login_mode($t); ?><?= $m === 'google' ? 'Google' . ($t['allowed_domain'] ? ' (@' . htmlspecialchars($t['allowed_domain']) . ')' : '') : ($m === 'id' ? 'Student ID' : 'Name only') ?><?= (int) $t['restricted'] === 1 ? ' &middot; ' . (int) $t['chosen'] . ' chosen' : '' ?></td>
+            <td><?= test_time_limit_minutes($t) !== null ? (int) test_time_limit_minutes($t) . ' min' : 'None' ?></td>
             <td><a class="btn btn-secondary btn-sm" href="test_results.php?id=<?= (int) $t['id'] ?>">Results</a></td>
           </tr>
         <?php endforeach; ?>

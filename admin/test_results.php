@@ -20,7 +20,15 @@ unset($_SESSION['flash']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_valid()) {
     $action = (string) ($_POST['action'] ?? '');
-    if ($action === 'access') {
+    if ($action === 'timelimit') {
+        $minutes = (int) ($_POST['minutes'] ?? 0);
+        if ($minutes !== 0 && !in_array($minutes, TEST_TIME_CHOICES, true)) {
+            $_SESSION['flash'] = ['error', 'Choose one of the listed times.'];
+        } else {
+            $pdo->prepare('UPDATE tests SET time_limit_minutes = ? WHERE id = ?')->execute([$minutes === 0 ? null : $minutes, $testId]);
+            $_SESSION['flash'] = ['success', $minutes === 0 ? 'The time limit was removed: students can take as long as they like.' : 'Time limit set to ' . $minutes . ' minutes. Each student\'s time counts from when they open the test.'];
+        }
+    } elseif ($action === 'access') {
         // Who may take this test: everyone, or only the students ticked in the list.
         $restricted = !empty($_POST['restricted']);
         $chosen = array_values(array_unique(array_map('strval', (array) ($_POST['students'] ?? []))));
@@ -55,6 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_valid()) {
     header('Location: test_results.php?id=' . $testId);
     exit;
 }
+
+test_expire_attempts($pdo, $test); // students whose time ran out while away are marked from their saved answers
 
 $stmt = $pdo->prepare(
     'SELECT * FROM test_attempts WHERE test_id = ?
@@ -93,7 +103,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
       <div class="muted-left" style="margin:0;">Test code</div>
       <div class="share-code"><?= htmlspecialchars($test['code']) ?></div>
       <div class="muted-left" style="margin:6px 0 0;">Link: <a href="<?= htmlspecialchars($joinUrl) ?>"><?= htmlspecialchars(preg_replace('#^https?://#', '', $joinUrl)) ?></a></div>
-      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ((int) $test['roster_only'] === 1 ? ', only students on the class list' : '') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?><?= (int) $test['restricted'] === 1 ? ' &middot; Only the students you chose can take it' : '' ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
+      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ((int) $test['roster_only'] === 1 ? ', only students on the class list' : '') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?><?= (int) $test['restricted'] === 1 ? ' &middot; Only the students you chose can take it' : '' ?><?= test_time_limit_minutes($test) !== null ? ' &middot; ' . (int) test_time_limit_minutes($test) . ' minute limit' : '' ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
     </div>
     <form method="post" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
       <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
@@ -104,6 +114,23 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
   </div>
 
   <?php if ($flash): ?><p class="<?= $flash[0] === 'success' ? 'success' : 'error' ?>"><?= htmlspecialchars($flash[1]) ?></p><?php endif; ?>
+
+  <?php $limit = test_time_limit_minutes($test); ?>
+  <div class="card time-card" style="margin-bottom:18px;">
+    <strong>Time limit</strong>
+    <form method="post" class="time-form">
+      <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+      <input type="hidden" name="action" value="timelimit">
+      <label>Students get
+        <select name="minutes">
+          <option value="0"<?= $limit === null ? ' selected' : '' ?>>No time limit</option>
+          <?php foreach (TEST_TIME_CHOICES as $m): ?><option value="<?= $m ?>"<?= $limit === $m ? ' selected' : '' ?>><?= $m ?> minutes</option><?php endforeach; ?>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-sm">Save time limit</button>
+    </form>
+    <p class="muted-left">The clock starts for each student when they open the test and cannot be paused. A countdown shows at the bottom of their screen, and the test is submitted for them when it reaches zero. If someone closes their browser, they are marked from the last answers saved. You can change the limit at any time; it applies to students who have not run out of time yet.</p>
+  </div>
 
   <?php
   $accessMode = test_login_mode($test);
@@ -197,7 +224,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
   <?php else: ?>
     <div class="card" style="padding:0;overflow-x:auto;">
       <table class="data-table">
-        <thead><tr><th>Name</th><th>Student ID / email</th><th class="num">Score</th><th class="num">Mark</th><th>Grade</th><th>Result</th><th>Submitted</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Student ID / email</th><th class="num">Score</th><th class="num">Mark</th><th>Grade</th><th>Result</th><th>Time</th><th>Submitted</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($attempts as $a):
             $isDone = $a['submitted_at'] !== null;
@@ -209,6 +236,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
             <td class="num"><?= $isDone ? test_pct_text($g['pct']) : '–' ?></td>
             <td><?= $isDone ? '<span class="grade-badge grade-' . strtolower($g['letter']) . '">' . $g['letter'] . '</span>' : '–' ?></td>
             <td><?= $isDone ? '<span class="pill ' . ($g['passed'] ? 'pill-done' : 'pill-low') . '">' . ($g['passed'] ? 'Pass' : 'Fail') . '</span>' : '<span class="pill pill-open">In progress</span>' ?></td>
+            <td style="white-space:nowrap"><?php if ($isDone): ?><?= test_format_duration((int) (strtotime($a['submitted_at']) - strtotime($a['started_at']))) ?><?= (int) $a['timed_out'] === 1 ? ' <span class="pill pill-low">Time up</span>' : '' ?><?php elseif ($limit !== null): ?><?php $leftSec = max(0, (int) test_attempt_deadline($a, $test) - time()); ?>left <?= test_format_duration($leftSec) ?><?php else: ?>&ndash;<?php endif; ?></td>
             <td><?= $isDone ? htmlspecialchars(date('d M, H:i', strtotime($a['submitted_at']))) : 'Started ' . htmlspecialchars(date('H:i', strtotime($a['started_at']))) ?></td>
             <td><?= $isDone ? '<a class="btn btn-secondary btn-sm" href="test_attempt.php?id=' . (int) $a['id'] . '">View</a>' : '' ?></td>
           </tr>

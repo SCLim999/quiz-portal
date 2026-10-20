@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/layout.php';
+require_once __DIR__ . '/../includes/tests.php';
 
 $admin = require_admin('../admin/login.php');
 $pdo = get_pdo();
@@ -106,6 +107,7 @@ try {
               </label>
               <input type="text" name="allowed_domain" class="mini-input test-domain" placeholder="School domain, e.g. student.myschool.edu.my" maxlength="100" style="display:none" title="Only Google accounts ending in this domain can take the test. Leave empty to allow any Google account.">
               <label class="chk test-roster" style="display:none"><input type="checkbox" name="roster_only" value="1"<?= $studentsWithEmail > 0 ? ' checked' : '' ?>> Only students on my class list<?= $studentsWithEmail > 0 ? ' (' . $studentsWithEmail . ' with a Google email)' : ' (add emails on the Students page)' ?></label>
+              <label class="chk">Time limit <select name="time_limit" class="mini-select"><option value="0">None</option><?php foreach (TEST_TIME_CHOICES as $tm): ?><option value="<?= $tm ?>"><?= $tm ?> min</option><?php endforeach; ?></select></label>
               <label class="chk">Pass mark <select name="pass_mark" class="mini-select"><option value="40">40%</option><option value="50" selected>50%</option><option value="60">60%</option><option value="70">70%</option></select></label>
               <button type="submit" class="btn btn-secondary btn-sm">Give as test</button>
             </form>

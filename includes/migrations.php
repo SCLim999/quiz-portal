@@ -73,6 +73,11 @@ function migration_list(): array
             ['add_column', 'tests', 'restricted', 'TINYINT(1) NOT NULL DEFAULT 0'],
             ['create_table', 'test_students', "CREATE TABLE test_students (test_id INT NOT NULL, student_id VARCHAR(20) NOT NULL, PRIMARY KEY (test_id, student_id), FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE) $t"],
         ]],
+        ['id' => '013_test_time_limit', 'title' => 'Test time limits', 'steps' => [
+            ['add_column', 'tests', 'time_limit_minutes', 'SMALLINT NULL'],
+            ['add_column', 'test_attempts', 'draft', 'MEDIUMTEXT NULL'],
+            ['add_column', 'test_attempts', 'timed_out', 'TINYINT(1) NOT NULL DEFAULT 0'],
+        ]],
     ];
 }
 

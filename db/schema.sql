@@ -122,6 +122,7 @@ CREATE TABLE tests (
   allowed_domain VARCHAR(100) NULL,
   roster_only TINYINT(1) NOT NULL DEFAULT 0,
   restricted TINYINT(1) NOT NULL DEFAULT 0,
+  time_limit_minutes SMALLINT NULL,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
@@ -137,6 +138,8 @@ CREATE TABLE test_attempts (
   submitted_at DATETIME NULL,
   score INT NOT NULL DEFAULT 0,
   total INT NOT NULL DEFAULT 0,
+  draft MEDIUMTEXT NULL,
+  timed_out TINYINT(1) NOT NULL DEFAULT 0,
   UNIQUE KEY uniq_student_per_test (test_id, student_id),
   UNIQUE KEY uniq_email_per_test (test_id, email),
   FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE

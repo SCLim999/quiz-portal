@@ -8,7 +8,9 @@ if (empty($_SESSION['test_attempt_id'])) {
     json_error('Your test session has ended. Enter the test code again to continue.', 401);
 }
 
-$stmt = $pdo->prepare('SELECT a.*, t.quiz_id, t.status AS test_status FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.id = ?');
+$stmt = $pdo->prepare(
+    'SELECT a.*, t.quiz_id, t.status AS test_status, t.time_limit_minutes FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.id = ?'
+);
 $stmt->execute([(int) $_SESSION['test_attempt_id']]);
 $attempt = $stmt->fetch();
 if (!$attempt) {
@@ -17,44 +19,37 @@ if (!$attempt) {
 if ($attempt['submitted_at'] !== null) {
     json_response(['success' => true, 'already' => true]);
 }
-if ($attempt['test_status'] !== 'open') {
-    json_error('This test has been closed by your teacher.');
-}
 
-$input = json_decode((string) file_get_contents('php://input'), true);
-$given = is_array($input['answers'] ?? null) ? $input['answers'] : [];
-
-$stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_index');
+$stmt = $pdo->prepare('SELECT COUNT(*) FROM questions WHERE quiz_id = ?');
 $stmt->execute([$attempt['quiz_id']]);
-$questions = $stmt->fetchAll();
-if (!$questions) {
+if ((int) $stmt->fetchColumn() === 0) {
     json_error('This test has no questions.');
 }
 
-$pdo->beginTransaction();
+$input = json_decode((string) file_get_contents('php://input'), true);
+$given = test_clean_draft(is_array($input) ? ($input['answers'] ?? null) : null);
+$auto = !empty($input['auto']); // the page's timer reached zero
+
+$now = time();
+$deadline = test_attempt_deadline($attempt, $attempt);
+
 try {
-    $insert = $pdo->prepare(
-        'INSERT INTO test_answers (attempt_id, position, question_text, type, image_url, options, correct_set, selected, is_correct, explanation)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    $score = 0;
-    foreach ($questions as $i => $q) {
-        $selected = test_clean_selection((string) ($given[(string) $q['id']] ?? ''), $q);
-        $correct = question_correct_letters($q);
-        $isCorrect = $selected !== '' && $selected === $correct ? 1 : 0;
-        $score += $isCorrect;
-        $options = json_encode(['a' => $q['option_a'], 'b' => $q['option_b'], 'c' => $q['option_c'], 'd' => $q['option_d']]);
-        $insert->execute([
-            $attempt['id'], $i, $q['question_text'], $q['type'] ?? 'mcq', $q['image_url'] ?: null, $options, $correct, $selected, $isCorrect,
-            ($q['explanation'] ?? '') !== '' ? $q['explanation'] : null,
-        ]);
+    if ($deadline !== null && $now > $deadline + TEST_TIME_GRACE_SECONDS) {
+        // Too late: the answers sent now are not accepted, the last progress saved before time ran out is marked instead.
+        $saved = test_clean_draft(json_decode((string) $attempt['draft'], true));
+        test_mark_attempt($pdo, $attempt, $saved, true, date('Y-m-d H:i:s', $deadline));
+        json_response(['success' => true, 'timed_out' => true]);
     }
-    $pdo->prepare('UPDATE test_attempts SET submitted_at = ?, score = ?, total = ? WHERE id = ? AND submitted_at IS NULL')
-        ->execute([date('Y-m-d H:i:s'), $score, count($questions), $attempt['id']]);
-    $pdo->commit();
+    if ($deadline !== null && $auto && $now < $deadline - 5) {
+        // The page thought time was up but the server says there is still time (the teacher gave more): carry on.
+        json_response(['success' => false, 'extended' => true, 'seconds_left' => $deadline - $now]);
+    }
+    if ($attempt['test_status'] !== 'open') {
+        json_error('This test has been closed by your teacher.');
+    }
+    test_mark_attempt($pdo, $attempt, $given, $deadline !== null && $now >= $deadline);
 } catch (Throwable $e) {
-    $pdo->rollBack();
     json_error('Could not save your answers. Please try again.', 500);
 }
 
-json_response(['success' => true]);
+json_response(['success' => true, 'timed_out' => $deadline !== null && $now >= $deadline]);
