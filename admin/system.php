@@ -124,6 +124,12 @@ $preview = isset(CLEANUP_CHOICES[$previewDays]) ? cleanup_counts($pdo, $previewD
   </div>
 
   <div class="card system-card">
+    <h2>Server check</h2>
+    <p class="muted-left">Shows the PHP version, missing files and the real error message if something does not work after an upload.</p>
+    <a class="btn btn-secondary" href="server_check.php">Run server check</a>
+  </div>
+
+  <div class="card system-card">
     <h2>Clean up old history</h2>
     <p class="muted-left">Removes finished games (with their players and answers) and closed tests (with their results) older than the period you choose, so student results are not kept longer than needed. Quizzes and student accounts are never touched. Download a backup first if you may need the old results.</p>
     <form method="get" class="cleanup-form">
