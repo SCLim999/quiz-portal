@@ -19,6 +19,7 @@
   const btn = $('join-btn');
 
   let requireId = false;
+  let kind = 'game'; // 'test' when the code belongs to a test
   let mustChange = false;
   let lastChecked = '';
 
@@ -42,20 +43,24 @@
   }
 
   function join() {
-    return post('../api/player_join.php', {
+    return post(kind === 'test' ? '../api/test_join.php' : '../api/player_join.php', {
       pin: pinInput.value.trim(),
       nickname: nickInput.value.trim(),
       student_id: idInput.value.trim(),
       password: pwInput.value,
-      avatar: requireId ? '' : avatar,
+      avatar: requireId || kind === 'test' ? '' : avatar,
     });
   }
 
   function applyMode(need) {
     requireId = need;
+    const isTest = kind === 'test';
+    $('nick-label').textContent = isTest ? 'Your full name' : 'Nickname';
+    $('join-title').textContent = isTest ? 'Take a test' : 'Join a game';
+    btn.textContent = isTest ? 'Start the test' : 'Enter';
     idRow.style.display = need ? '' : 'none';
     nickRow.style.display = need ? 'none' : '';
-    $('avatar-row').style.display = need ? 'none' : '';
+    $('avatar-row').style.display = need || isTest ? 'none' : '';
     idInput.required = need;
     pwInput.required = need;
     nickInput.required = !need;
@@ -112,7 +117,7 @@
           askForNewPassword();
           return;
         }
-        window.location.href = 'play.php';
+        window.location.href = kind === 'test' ? '../test/take.php' : 'play.php';
       })
       .catch(function (err) { showError(err.message); })
       .then(function () { btn.disabled = false; });
@@ -127,6 +132,7 @@
     fetch('../api/game_info.php?pin=' + encodeURIComponent(pin))
       .then(function (r) { return r.json(); })
       .then(function (info) {
+        kind = info && info.kind === 'test' ? 'test' : 'game';
         const need = !!(info && info.require_id);
         applyMode(need);
         if (document.activeElement !== pinInput) (need ? idInput : nickInput).focus();

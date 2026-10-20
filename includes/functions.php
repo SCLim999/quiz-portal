@@ -20,7 +20,16 @@ function generate_unique_pin(PDO $pdo): string
         $pin = (string) random_int(100000, 999999);
         $stmt = $pdo->prepare("SELECT id FROM games WHERE pin = ? AND status != 'ended'");
         $stmt->execute([$pin]);
-    } while ($stmt->fetch());
+        $taken = $stmt->fetch();
+        if (!$taken) {
+            try { // a test may already use this code
+                $t = $pdo->prepare('SELECT id FROM tests WHERE code = ?');
+                $t->execute([$pin]);
+                $taken = $t->fetch();
+            } catch (PDOException $e) {
+            }
+        }
+    } while ($taken);
     return $pin;
 }
 

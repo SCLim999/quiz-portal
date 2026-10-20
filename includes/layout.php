@@ -13,6 +13,7 @@ function layout_icon(string $name): string
     $paths = [
         'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         'play' => '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>',
+        'doc' => '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
         'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'users' => '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/>',
         'key' => '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',
@@ -37,6 +38,7 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
         'dashboard' => ['Dashboard', '/admin/dashboard.php', 'grid'],
         'host' => ['Host a game', '/host/index.php', 'play'],
         'history' => ['History', '/admin/history.php', 'clock'],
+        'tests' => ['Tests', '/admin/tests.php', 'doc'],
         'analytics' => ['Analytics', '/admin/analytics.php', 'chart'],
         'students' => ['Students', '/admin/students.php', 'users'],
         'appearance' => ['Appearance', '/admin/appearance.php', 'palette'],
@@ -53,6 +55,7 @@ function admin_header(string $title, string $active = '', bool $wide = false): v
 <title><?= htmlspecialchars($title) ?> — Quiz Portal</title>
 <link rel="stylesheet" href="<?= htmlspecialchars(layout_asset($base, 'style.css')) ?>">
 <?php if ($active === 'appearance'): ?><link rel="stylesheet" href="<?= htmlspecialchars(layout_asset($base, 'scenes.css')) ?>"><?php endif; ?>
+<?php if ($active === 'tests'): ?><link rel="stylesheet" href="<?= htmlspecialchars(layout_asset($base, 'test.css')) ?>"><?php endif; ?>
 </head>
 <body>
 <div class="app-shell">

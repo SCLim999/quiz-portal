@@ -32,6 +32,7 @@ function cleanup_counts(PDO $pdo, int $days, bool $unfinished): array
 {
     $where = cleanup_condition($days, $unfinished);
     return [
+        'tests' => (int) $pdo->query("SELECT COUNT(*) FROM tests WHERE status = 'closed' AND created_at < (NOW() - INTERVAL $days DAY)")->fetchColumn(),
         'games' => (int) $pdo->query("SELECT COUNT(*) FROM games g WHERE $where")->fetchColumn(),
         'players' => (int) $pdo->query("SELECT COUNT(*) FROM players p JOIN games g ON g.id = p.game_id WHERE $where")->fetchColumn(),
         'answers' => (int) $pdo->query("SELECT COUNT(*) FROM answers a JOIN games g ON g.id = a.game_id WHERE $where")->fetchColumn(),
@@ -65,13 +66,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $where = cleanup_condition($days, $unfinished);
         $counts = cleanup_counts($pdo, $days, $unfinished);
         $pdo->exec("DELETE g FROM games g WHERE $where");
+        $pdo->exec("DELETE FROM tests WHERE status = 'closed' AND created_at < (NOW() - INTERVAL $days DAY)");
         foreach (['login_attempts', 'join_attempts'] as $logTable) {
             try {
                 $pdo->prepare("DELETE FROM $logTable WHERE attempted_at < ?")->execute([date('Y-m-d H:i:s', time() - 86400)]);
             } catch (PDOException $e) {
             }
         }
-        system_back('success', 'Deleted ' . $counts['games'] . ' game' . ($counts['games'] === 1 ? '' : 's') . ', ' . $counts['players'] . ' player entries and ' . $counts['answers'] . ' answers.');
+        system_back('success', 'Deleted ' . $counts['games'] . ' game' . ($counts['games'] === 1 ? '' : 's') . ', ' . $counts['players'] . ' player entries and ' . $counts['answers'] . ' answers, plus ' . $counts['tests'] . ' closed test' . ($counts['tests'] === 1 ? '' : 's') . ' with their results.');
     }
 }
 
@@ -123,7 +125,7 @@ $preview = isset(CLEANUP_CHOICES[$previewDays]) ? cleanup_counts($pdo, $previewD
 
   <div class="card system-card">
     <h2>Clean up old history</h2>
-    <p class="muted-left">Removes finished games (with their players and answers) older than the period you choose, so student results are not kept longer than needed. Quizzes and student accounts are never touched. Download a backup first if you may need the old results.</p>
+    <p class="muted-left">Removes finished games (with their players and answers) and closed tests (with their results) older than the period you choose, so student results are not kept longer than needed. Quizzes and student accounts are never touched. Download a backup first if you may need the old results.</p>
     <form method="get" class="cleanup-form">
       <label>Delete finished games older than
         <select name="days" onchange="this.form.submit()">
@@ -135,13 +137,13 @@ $preview = isset(CLEANUP_CHOICES[$previewDays]) ? cleanup_counts($pdo, $previewD
     </form>
     <?php if ($preview): ?>
       <p class="cleanup-preview">
-        <?php if ($preview['games'] === 0): ?>
+        <?php if ($preview['games'] === 0 && $preview['tests'] === 0): ?>
           Nothing to delete for that period.
         <?php else: ?>
-          This would delete <strong><?= $preview['games'] ?> game<?= $preview['games'] === 1 ? '' : 's' ?></strong>, <?= $preview['players'] ?> player entries and <?= $preview['answers'] ?> answers.
+          This would delete <strong><?= $preview['games'] ?> game<?= $preview['games'] === 1 ? '' : 's' ?></strong>, <?= $preview['players'] ?> player entries and <?= $preview['answers'] ?> answers<?= $preview['tests'] > 0 ? ', and ' . $preview['tests'] . ' closed test' . ($preview['tests'] === 1 ? '' : 's') . ' with their results' : '' ?>.
         <?php endif; ?>
       </p>
-      <?php if ($preview['games'] > 0): ?>
+      <?php if ($preview['games'] > 0 || $preview['tests'] > 0): ?>
         <form method="post">
           <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
           <input type="hidden" name="action" value="cleanup">

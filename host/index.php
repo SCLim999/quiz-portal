@@ -16,12 +16,36 @@ $active = $pdo->query(
      ORDER BY g.id DESC'
 )->fetchAll();
 try {
+    $openTests = $pdo->query(
+        'SELECT t.id, t.code, t.created_at, q.title,
+                (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id) AS started,
+                (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.submitted_at IS NOT NULL) AS submitted
+         FROM tests t JOIN quizzes q ON q.id = t.quiz_id WHERE t.status = \x27open\x27 ORDER BY t.id DESC'
+    )->fetchAll();
+} catch (PDOException $e) {
+    $openTests = [];
+}
+try {
     $studentCount = (int) $pdo->query('SELECT COUNT(*) FROM students')->fetchColumn();
 } catch (PDOException $e) {
     $studentCount = 0;
 }
 ?>
 <?php admin_header('Host a game', 'host', false); ?>
+  <?php if ($openTests): ?>
+    <h1>Tests open now</h1>
+    <div class="quiz-list" style="margin-bottom:34px;">
+      <?php foreach ($openTests as $t): ?>
+        <div class="quiz-row">
+          <div>
+            <div class="title"><?= htmlspecialchars($t['title']) ?></div>
+            <div class="meta">Code <?= htmlspecialchars($t['code']) ?> &middot; <?= (int) $t['submitted'] ?> of <?= (int) $t['started'] ?> submitted &middot; <?= htmlspecialchars(date('d M, H:i', strtotime($t['created_at']))) ?></div>
+          </div>
+          <div class="actions"><a href="../admin/test_results.php?id=<?= (int) $t['id'] ?>" class="btn btn-sm">Results</a></div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
   <?php if ($active): ?>
     <h1>Games in progress</h1>
     <div class="quiz-list" style="margin-bottom:34px;">
@@ -67,6 +91,15 @@ try {
             <a href="../admin/quiz_edit.php?id=<?= (int) $quiz['id'] ?>" class="btn btn-secondary btn-sm">Edit</a>
             <button type="button" class="btn btn-danger btn-sm delete-quiz-btn">Delete</button>
           </div>
+          <?php if ((int) $quiz['question_count'] > 0): ?>
+            <form method="post" action="../api/test_create.php" class="test-form-row">
+              <span class="tf-label">Or give it as a test (one page, marked with a grade):</span>
+              <input type="hidden" name="quiz_id" value="<?= (int) $quiz['id'] ?>">
+              <label class="chk"><input type="checkbox" name="require_id" value="1"<?= $studentCount > 0 ? ' checked' : '' ?>> Require student login</label>
+              <label class="chk">Pass mark <select name="pass_mark" class="mini-select"><option value="40">40%</option><option value="50" selected>50%</option><option value="60">60%</option><option value="70">70%</option></select></label>
+              <button type="submit" class="btn btn-secondary btn-sm">Give as test</button>
+            </form>
+          <?php endif; ?>
         </div>
       <?php endforeach; ?>
     </div>

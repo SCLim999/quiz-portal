@@ -13,9 +13,24 @@ join_guard($pdo);
 $stmt = $pdo->prepare("SELECT require_id FROM games WHERE pin = ? AND status != 'ended' ORDER BY id DESC LIMIT 1");
 $stmt->execute([$pin]);
 $game = $stmt->fetch();
-if (!$game) {
-    join_record_failure($pdo);
-    json_error('No active game with that code.', 404);
+if ($game) {
+    json_response(['kind' => 'game', 'require_id' => (int) $game['require_id'] === 1]);
 }
 
-json_response(['require_id' => (int) $game['require_id'] === 1]);
+// Not a live game: it may be the code of a test.
+try {
+    $stmt = $pdo->prepare('SELECT require_id, status FROM tests WHERE code = ?');
+    $stmt->execute([$pin]);
+    $test = $stmt->fetch();
+} catch (PDOException $e) {
+    $test = false; // tests are not set up yet
+}
+if ($test) {
+    if ($test['status'] !== 'open') {
+        json_error('This test has been closed by your teacher.', 404);
+    }
+    json_response(['kind' => 'test', 'require_id' => (int) $test['require_id'] === 1]);
+}
+
+join_record_failure($pdo);
+json_error('No active game or test with that code.', 404);

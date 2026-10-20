@@ -518,3 +518,7 @@ html[data-theme="dark"] .rank-badge.first { background: #78350f; color: #fde68a;
 .mistake .explain-box { background: var(--primary-50); border-left-color: var(--primary); margin: 8px 0; max-width: none; }
 .hint-inline { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
 .question-block textarea { width: 100%; resize: vertical; }
+
+/* ── "Give as test" row on the host page ── */
+.test-form-row { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; width: 100%; }
+.test-form-row .tf-label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }

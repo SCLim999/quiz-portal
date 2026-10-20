@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/gameplay.php';
+require_once __DIR__ . '/../includes/tests.php';
 
 $pdo = get_pdo();
 
@@ -72,6 +73,19 @@ if ($student !== null) {
     );
     $stmt->execute([$student['student_id']]);
     $mistakes = $stmt->fetchAll();
+
+    // Finished tests, newest first.
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT a.id, a.score, a.total, a.submitted_at, t.pass_mark, q.title
+             FROM test_attempts a JOIN tests t ON t.id = a.test_id JOIN quizzes q ON q.id = t.quiz_id
+             WHERE a.student_id = ? AND a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC LIMIT 50'
+        );
+        $stmt->execute([$student['student_id']]);
+        $myTests = $stmt->fetchAll();
+    } catch (PDOException $e) {
+        $myTests = [];
+    }
 }
 
 function option_text_list(array $q, string $letters): string
@@ -171,6 +185,23 @@ function option_text_list(array $q, string $letters): string
             </div>
             <?php if ($g['badges']): ?><div class="badge-line"><?php foreach ($g['badges'] as $b): ?><span class="badge-pill dark"><?= htmlspecialchars($b) ?></span><?php endforeach; ?></div><?php endif; ?>
           </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if (!empty($myTests)): ?>
+      <h2>My tests</h2>
+      <div class="game-list">
+        <?php foreach ($myTests as $t): $g = test_grade((int) $t['score'], (int) $t['total'], (int) $t['pass_mark']); ?>
+          <a class="game-card" href="../test/take.php?attempt=<?= (int) $t['id'] ?>" style="display:block;text-decoration:none;color:inherit;">
+            <div class="game-card-top">
+              <div>
+                <div class="title"><?= htmlspecialchars($t['title']) ?></div>
+                <div class="meta"><?= htmlspecialchars(date('d M Y, H:i', strtotime($t['submitted_at']))) ?> &middot; <?= (int) $t['score'] ?> / <?= (int) $t['total'] ?> &middot; <?= test_pct_text($g['pct']) ?></div>
+              </div>
+              <div class="rank-badge"><?= $g['letter'] ?><small><?= $g['passed'] ? 'pass' : 'fail' ?></small></div>
+            </div>
+          </a>
         <?php endforeach; ?>
       </div>
     <?php endif; ?>
