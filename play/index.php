@@ -65,6 +65,10 @@ if ($prefillPin === '' && !empty($_SESSION['test_attempt_id'])) {
         <label>Pick your avatar</label>
         <div id="avatar-picker"></div>
       </div>
+      <div id="google-row" style="display:none">
+        <p class="hint" id="google-hint" style="margin:14px 0 12px;">Sign in with your school Google account to start the test.</p>
+        <div id="google-btn" class="google-wrap"></div>
+      </div>
       <button type="submit" class="btn btn-block" id="join-btn">Enter</button>
       <p id="join-error" class="error" style="display:none"></p>
     </form>

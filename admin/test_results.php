@@ -65,7 +65,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
       <div class="muted-left" style="margin:0;">Test code</div>
       <div class="share-code"><?= htmlspecialchars($test['code']) ?></div>
       <div class="muted-left" style="margin:6px 0 0;">Link: <a href="<?= htmlspecialchars($joinUrl) ?>"><?= htmlspecialchars(preg_replace('#^https?://#', '', $joinUrl)) ?></a></div>
-      <div class="muted-left" style="margin:2px 0 0;"><?= (int) $test['require_id'] === 1 ? 'Students log in with their student ID' : 'Students enter their name' ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
+      <div class="muted-left" style="margin:2px 0 0;"><?php $mode = test_login_mode($test); ?><?= $mode === 'google' ? 'Students sign in with Google (' . ($test['allowed_domain'] ? '@' . htmlspecialchars($test['allowed_domain']) . ' accounts only' : 'any Google account') . ')' : ($mode === 'id' ? 'Students log in with their student ID' : 'Students enter their name') ?> &middot; Pass mark <?= $passMark ?>% &middot; Created <?= htmlspecialchars(date('d M Y, H:i', strtotime($test['created_at']))) ?></div>
     </div>
     <form method="post" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
       <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
@@ -97,14 +97,14 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
   <?php else: ?>
     <div class="card" style="padding:0;overflow-x:auto;">
       <table class="data-table">
-        <thead><tr><th>Name</th><th>Student ID</th><th class="num">Score</th><th class="num">Mark</th><th>Grade</th><th>Result</th><th>Submitted</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Student ID / email</th><th class="num">Score</th><th class="num">Mark</th><th>Grade</th><th>Result</th><th>Submitted</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($attempts as $a):
             $isDone = $a['submitted_at'] !== null;
             $g = $isDone ? test_grade((int) $a['score'], (int) $a['total'], $passMark) : null; ?>
           <tr>
             <td><?= htmlspecialchars($a['name']) ?></td>
-            <td><?= htmlspecialchars((string) ($a['student_id'] ?? '')) ?></td>
+            <td><?= htmlspecialchars((string) ($a['student_id'] ?? $a['email'] ?? '')) ?></td>
             <td class="num"><?= $isDone ? (int) $a['score'] . ' / ' . (int) $a['total'] : '–' ?></td>
             <td class="num"><?= $isDone ? test_pct_text($g['pct']) : '–' ?></td>
             <td><?= $isDone ? '<span class="grade-badge grade-' . strtolower($g['letter']) . '">' . $g['letter'] . '</span>' : '–' ?></td>

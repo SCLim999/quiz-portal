@@ -20,6 +20,8 @@
 
   let requireId = false;
   let kind = 'game'; // 'test' when the code belongs to a test
+  let googleClientId = null; // set when the test needs a Google sign-in
+  let googleScript = null;
   let mustChange = false;
   let lastChecked = '';
 
@@ -50,6 +52,59 @@
       password: pwInput.value,
       avatar: requireId || kind === 'test' ? '' : avatar,
     });
+  }
+
+  // Tests that use Google sign-in: no name or password boxes, just Google's button.
+  function showGoogle(info) {
+    googleClientId = info.google_client_id;
+    $('google-row').style.display = '';
+    $('google-hint').textContent = info.allowed_domain
+      ? 'Sign in with your @' + info.allowed_domain + ' Google account to start the test.'
+      : 'Sign in with your Google account to start the test.';
+    idRow.style.display = 'none';
+    nickRow.style.display = 'none';
+    $('avatar-row').style.display = 'none';
+    idInput.required = false;
+    pwInput.required = false;
+    nickInput.required = false;
+    btn.style.display = 'none';
+    $('nick-label').textContent = 'Your full name';
+    $('join-title').textContent = 'Take a test';
+    if (window.google && google.accounts && google.accounts.id) { renderGoogle(); return; }
+    if (googleScript) return;
+    googleScript = document.createElement('script');
+    googleScript.src = 'https://accounts.google.com/gsi/client';
+    googleScript.async = true;
+    googleScript.onload = renderGoogle;
+    googleScript.onerror = function () { showError('Google sign-in could not load. Check your connection and try again.'); };
+    document.head.appendChild(googleScript);
+  }
+
+  function renderGoogle() {
+    if (!window.google || !google.accounts || !google.accounts.id) {
+      showError('Google sign-in could not load. Check your connection and try again.');
+      return;
+    }
+    const holder = $('google-btn');
+    holder.innerHTML = '';
+    google.accounts.id.initialize({ client_id: googleClientId, callback: onGoogleCredential });
+    google.accounts.id.renderButton(holder, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', width: Math.min(300, holder.clientWidth || 300) });
+  }
+
+  function onGoogleCredential(response) {
+    errorEl.style.display = 'none';
+    post('../api/test_join.php', { pin: pinInput.value.trim(), credential: response.credential })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.data.error || 'Could not sign you in.');
+        window.location.href = '../test/take.php';
+      })
+      .catch(function (err) { showError(err.message); });
+  }
+
+  function hideGoogle() {
+    googleClientId = null;
+    $('google-row').style.display = 'none';
+    btn.style.display = '';
   }
 
   function applyMode(need) {
@@ -128,11 +183,18 @@
     const pin = pinInput.value.replace(/\D/g, '');
     if (pin.length !== 6 || pin === lastChecked) return;
     lastChecked = pin;
+    errorEl.style.display = 'none';
     resetPasswordStep();
     fetch('../api/game_info.php?pin=' + encodeURIComponent(pin))
       .then(function (r) { return r.json(); })
       .then(function (info) {
+        if (info && info.error) { hideGoogle(); showError(info.error); return; }
         kind = info && info.kind === 'test' ? 'test' : 'game';
+        if (kind === 'test' && info.login === 'google') {
+          showGoogle(info);
+          return;
+        }
+        hideGoogle();
         const need = !!(info && info.require_id);
         applyMode(need);
         if (document.activeElement !== pinInput) (need ? idInput : nickInput).focus();

@@ -114,6 +114,8 @@ CREATE TABLE tests (
   code CHAR(6) NOT NULL UNIQUE,
   require_id TINYINT(1) NOT NULL DEFAULT 0,
   pass_mark TINYINT NOT NULL DEFAULT 50,
+  google_login TINYINT(1) NOT NULL DEFAULT 0,
+  allowed_domain VARCHAR(100) NULL,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
@@ -123,12 +125,14 @@ CREATE TABLE test_attempts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   test_id INT NOT NULL,
   student_id VARCHAR(20) NULL,
+  email VARCHAR(190) NULL,
   name VARCHAR(60) NOT NULL,
   started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   submitted_at DATETIME NULL,
   score INT NOT NULL DEFAULT 0,
   total INT NOT NULL DEFAULT 0,
   UNIQUE KEY uniq_student_per_test (test_id, student_id),
+  UNIQUE KEY uniq_email_per_test (test_id, email),
   FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

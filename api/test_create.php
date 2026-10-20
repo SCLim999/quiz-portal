@@ -22,10 +22,29 @@ if ((int) $stmt->fetchColumn() === 0) {
 }
 
 $passMark = max(1, min(100, (int) ($_POST['pass_mark'] ?? 50)));
-$requireId = !empty($_POST['require_id']) ? 1 : 0;
+$login = (string) ($_POST['login'] ?? (!empty($_POST['require_id']) ? 'id' : 'name'));
+$requireId = $login === 'id' ? 1 : 0;
+$googleLogin = 0;
+$domain = null;
+if ($login === 'google') {
+    if (GOOGLE_CLIENT_ID === '') {
+        http_response_code(400);
+        die('Google sign-in is not set up on this server yet (GOOGLE_CLIENT_ID is missing in config.local.php).');
+    }
+    $googleLogin = 1;
+    $rawDomain = trim((string) ($_POST['allowed_domain'] ?? ''));
+    if ($rawDomain !== '') {
+        $domain = test_clean_domain($rawDomain);
+        if ($domain === null) {
+            http_response_code(400);
+            die('That school domain does not look right. Use something like student.myschool.edu.my, or leave it empty to allow any Google account.');
+        }
+    }
+}
 $code = test_generate_code($pdo);
 
-$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark) VALUES (?, ?, ?, ?)')->execute([$quizId, $code, $requireId, $passMark]);
+$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain) VALUES (?, ?, ?, ?, ?, ?)')
+    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain]);
 
 header('Location: ../admin/test_results.php?id=' . (int) $pdo->lastInsertId() . '&new=1');
 exit;

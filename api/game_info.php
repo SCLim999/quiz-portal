@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/joinlimit.php';
+require_once __DIR__ . '/../includes/tests.php';
 
 $pin = preg_replace('/\D/', '', (string) ($_GET['pin'] ?? ''));
 if (strlen($pin) !== 6) {
@@ -19,7 +20,7 @@ if ($game) {
 
 // Not a live game: it may be the code of a test.
 try {
-    $stmt = $pdo->prepare('SELECT require_id, status FROM tests WHERE code = ?');
+    $stmt = $pdo->prepare('SELECT * FROM tests WHERE code = ?');
     $stmt->execute([$pin]);
     $test = $stmt->fetch();
 } catch (PDOException $e) {
@@ -29,7 +30,17 @@ if ($test) {
     if ($test['status'] !== 'open') {
         json_error('This test has been closed by your teacher.', 404);
     }
-    json_response(['kind' => 'test', 'require_id' => (int) $test['require_id'] === 1]);
+    $mode = test_login_mode($test);
+    if ($mode === 'google' && GOOGLE_CLIENT_ID === '') {
+        json_error('Google sign-in is not set up on this server. Ask your teacher.', 503);
+    }
+    json_response([
+        'kind' => 'test',
+        'login' => $mode,
+        'require_id' => $mode === 'id',
+        'google_client_id' => $mode === 'google' ? GOOGLE_CLIENT_ID : null,
+        'allowed_domain' => $mode === 'google' ? ($test['allowed_domain'] ?: null) : null,
+    ]);
 }
 
 join_record_failure($pdo);

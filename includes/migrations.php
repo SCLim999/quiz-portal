@@ -54,6 +54,12 @@ function migration_list(): array
             ['create_table', 'test_attempts', "CREATE TABLE test_attempts (id INT AUTO_INCREMENT PRIMARY KEY, test_id INT NOT NULL, student_id VARCHAR(20) NULL, name VARCHAR(60) NOT NULL, started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, submitted_at DATETIME NULL, score INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 0, UNIQUE KEY uniq_student_per_test (test_id, student_id), FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE) $t"],
             ['create_table', 'test_answers', "CREATE TABLE test_answers (id INT AUTO_INCREMENT PRIMARY KEY, attempt_id INT NOT NULL, position INT NOT NULL, question_text TEXT NOT NULL, type VARCHAR(8) NOT NULL DEFAULT 'mcq', image_url VARCHAR(300) NULL, options TEXT NOT NULL, correct_set VARCHAR(4) NOT NULL, selected VARCHAR(4) NOT NULL DEFAULT '', is_correct TINYINT(1) NOT NULL DEFAULT 0, explanation TEXT NULL, FOREIGN KEY (attempt_id) REFERENCES test_attempts(id) ON DELETE CASCADE) $t"],
         ]],
+        ['id' => '009_test_google', 'title' => 'Google sign-in for tests', 'steps' => [
+            ['add_column', 'tests', 'google_login', 'TINYINT(1) NOT NULL DEFAULT 0'],
+            ['add_column', 'tests', 'allowed_domain', 'VARCHAR(100) NULL'],
+            ['add_column', 'test_attempts', 'email', 'VARCHAR(190) NULL'],
+            ['add_index', 'test_attempts', 'uniq_email_per_test', 'UNIQUE KEY uniq_email_per_test (test_id, email)'],
+        ]],
     ];
 }
 

@@ -11,6 +11,69 @@ require_once __DIR__ . '/gameplay.php';
 // Minimum percentage for each letter grade.
 const TEST_GRADES = [[80, 'A'], [70, 'B'], [60, 'C'], [50, 'D'], [0, 'F']];
 
+/** How students identify themselves for a test: 'google', 'id' (student ID and password) or 'name'. */
+function test_login_mode(array $test): string
+{
+    if ((int) ($test['google_login'] ?? 0) === 1) {
+        return 'google';
+    }
+    return (int) ($test['require_id'] ?? 0) === 1 ? 'id' : 'name';
+}
+
+/** Cleans what a teacher typed as the allowed Google domain ("@school.edu" becomes "school.edu"); null if not usable. */
+function test_clean_domain(string $raw): ?string
+{
+    $d = strtolower(trim(ltrim(trim($raw), '@')));
+    return preg_match('/^[a-z0-9]([a-z0-9.-]{0,98}[a-z0-9])?\.[a-z]{2,}$/', $d) ? $d : null;
+}
+
+/** Error message if this Google email may not take the test (wrong school domain), otherwise null. */
+function test_google_domain_error(string $email, ?string $allowedDomain): ?string
+{
+    if ($allowedDomain === null || $allowedDomain === '') {
+        return null;
+    }
+    if (substr($email, -strlen($allowedDomain) - 1) !== '@' . $allowedDomain) {
+        return "This test is only for @$allowedDomain Google accounts. You signed in as $email.";
+    }
+    return null;
+}
+
+/**
+ * Starts, or resumes, the attempt of a student who signed in with Google. $claims are the already verified claims of
+ * Google's token. One attempt per email address, so signing in again on another device shows the same test or result.
+ * Returns ['error' => ?string, 'status' => int, 'attempt_id' => ?int].
+ */
+function test_google_start(PDO $pdo, array $test, array $claims): array
+{
+    $email = strtolower(trim((string) ($claims['email'] ?? '')));
+    if ($email === '') {
+        return ['error' => 'Google did not share an email address.', 'status' => 401, 'attempt_id' => null];
+    }
+    $problem = test_google_domain_error($email, $test['allowed_domain'] ?? null);
+    if ($problem !== null) {
+        return ['error' => $problem, 'status' => 403, 'attempt_id' => null];
+    }
+
+    $stmt = $pdo->prepare('SELECT id FROM test_attempts WHERE test_id = ? AND email = ?');
+    $stmt->execute([$test['id'], $email]);
+    $existing = $stmt->fetchColumn();
+    if ($existing !== false) {
+        return ['error' => null, 'status' => 200, 'attempt_id' => (int) $existing];
+    }
+
+    $name = trim((string) ($claims['name'] ?? ''));
+    if ($name === '') {
+        $name = ucfirst((string) strstr($email, '@', true));
+    }
+    try {
+        $pdo->prepare('INSERT INTO test_attempts (test_id, email, name) VALUES (?, ?, ?)')->execute([$test['id'], $email, mb_substr($name, 0, 60)]);
+    } catch (PDOException $e) {
+        return ['error' => 'You have already started this test.', 'status' => 409, 'attempt_id' => null];
+    }
+    return ['error' => null, 'status' => 200, 'attempt_id' => (int) $pdo->lastInsertId()];
+}
+
 function test_generate_code(PDO $pdo): string
 {
     do {

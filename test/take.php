@@ -65,7 +65,7 @@ foreach ($answers as $a) {
   <header class="test-head card">
     <div class="th-kicker">Test</div>
     <h1><?= htmlspecialchars($attempt['title']) ?></h1>
-    <p class="th-who"><?= htmlspecialchars($attempt['name']) ?><?= $attempt['student_id'] ? ' &middot; ' . htmlspecialchars($attempt['student_id']) : '' ?></p>
+    <p class="th-who"><?= htmlspecialchars($attempt['name']) ?><?= ($attempt['student_id'] ?? $attempt['email']) ? ' &middot; ' . htmlspecialchars((string) ($attempt['student_id'] ?? $attempt['email'])) : '' ?></p>
     <?php if (!$submitted && $questions): ?>
       <p class="hint">Answer every question, then press <strong>Submit test</strong> at the bottom. You will see your mark, the correct answers and feedback straight away. You can only submit once.</p>
     <?php endif; ?>

@@ -7,7 +7,7 @@ require_admin();
 $pdo = get_pdo();
 
 $tests = $pdo->query(
-    'SELECT t.id, t.code, t.status, t.require_id, t.pass_mark, t.created_at, q.title,
+    'SELECT t.id, t.code, t.status, t.require_id, t.google_login, t.allowed_domain, t.pass_mark, t.created_at, q.title,
             (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id) AS started,
             (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.submitted_at IS NOT NULL) AS submitted,
             (SELECT AVG(a.score / a.total * 100) FROM test_attempts a WHERE a.test_id = t.id AND a.submitted_at IS NOT NULL AND a.total > 0) AS avg_pct
@@ -32,7 +32,7 @@ $tests = $pdo->query(
             <td><span class="pill <?= $t['status'] === 'open' ? 'pill-open' : 'pill-done' ?>"><?= $t['status'] === 'open' ? 'Open' : 'Closed' ?></span></td>
             <td class="num"><?= (int) $t['submitted'] ?> of <?= (int) $t['started'] ?></td>
             <td class="num"><?= $t['avg_pct'] !== null ? test_pct_text((float) $t['avg_pct']) : '–' ?></td>
-            <td><?= (int) $t['require_id'] === 1 ? 'Student ID' : 'Name only' ?></td>
+            <td><?php $m = test_login_mode($t); ?><?= $m === 'google' ? 'Google' . ($t['allowed_domain'] ? ' (@' . htmlspecialchars($t['allowed_domain']) . ')' : '') : ($m === 'id' ? 'Student ID' : 'Name only') ?></td>
             <td><a class="btn btn-secondary btn-sm" href="test_results.php?id=<?= (int) $t['id'] ?>">Results</a></td>
           </tr>
         <?php endforeach; ?>

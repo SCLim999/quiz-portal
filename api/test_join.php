@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/students.php';
 require_once __DIR__ . '/../includes/joinlimit.php';
 require_once __DIR__ . '/../includes/tests.php';
+require_once __DIR__ . '/../includes/google.php';
 
 $pdo = get_pdo();
 $code = preg_replace('/\D/', '', trim((string) ($_POST['pin'] ?? '')));
@@ -26,7 +27,34 @@ if ($test['status'] !== 'open') {
 }
 
 $studentId = null;
-if ((int) $test['require_id'] === 1) {
+$email = null;
+$mode = test_login_mode($test);
+if ($mode === 'google') {
+    // Students sign in with their Google (school) account; the token is checked with Google on the server.
+    if (GOOGLE_CLIENT_ID === '') {
+        json_error('Google sign-in is not set up on this server. Ask your teacher.', 503);
+    }
+    $credential = (string) ($_POST['credential'] ?? '');
+    if (strlen($credential) > 4096 || !preg_match('/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/', $credential)) {
+        json_error('Please sign in with Google to start this test.');
+    }
+    try {
+        $claims = google_verify_credential($credential);
+    } catch (RuntimeException $e) {
+        json_error($e->getMessage(), 401);
+    }
+    $problem = google_check_claims($claims, GOOGLE_CLIENT_ID, time());
+    if ($problem !== null) {
+        json_error($problem, 401);
+    }
+    $result = test_google_start($pdo, $test, $claims);
+    if ($result['error'] !== null) {
+        json_error($result['error'], $result['status']);
+    }
+    session_regenerate_id(true);
+    $_SESSION['test_attempt_id'] = $result['attempt_id'];
+    json_response(['success' => true, 'kind' => 'test']);
+} elseif ($mode === 'id') {
     $studentId = student_normalize_id((string) ($_POST['student_id'] ?? ''));
     if ($studentId === null) {
         json_error('Enter your student ID.');
@@ -64,7 +92,7 @@ if ((int) $test['require_id'] === 1) {
 }
 
 try {
-    $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, name) VALUES (?, ?, ?)')->execute([$test['id'], $studentId, mb_substr($name, 0, 60)]);
+    $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, email, name) VALUES (?, ?, ?, ?)')->execute([$test['id'], $studentId, $email, mb_substr($name, 0, 60)]);
 } catch (PDOException $e) {
     json_error('You have already started this test.');
 }

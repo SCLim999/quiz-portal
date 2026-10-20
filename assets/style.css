@@ -522,3 +522,5 @@ html[data-theme="dark"] .rank-badge.first { background: #78350f; color: #fde68a;
 /* ── "Give as test" row on the host page ── */
 .test-form-row { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; width: 100%; }
 .test-form-row .tf-label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.mini-input { width: 250px; max-width: 100%; padding: 4px 8px; font-size: 0.8rem; display: inline-block; }
+.test-form-row .mini-input { width: 270px; max-width: 100%; }

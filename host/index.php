@@ -95,7 +95,14 @@ try {
             <form method="post" action="../api/test_create.php" class="test-form-row">
               <span class="tf-label">Or give it as a test (one page, marked with a grade):</span>
               <input type="hidden" name="quiz_id" value="<?= (int) $quiz['id'] ?>">
-              <label class="chk"><input type="checkbox" name="require_id" value="1"<?= $studentCount > 0 ? ' checked' : '' ?>> Require student login</label>
+              <label class="chk">Students sign in with
+                <select name="login" class="mini-select test-login">
+                  <option value="name">Their name only</option>
+                  <option value="id"<?= $studentCount > 0 && GOOGLE_CLIENT_ID === '' ? ' selected' : '' ?>>Student ID and password</option>
+                  <option value="google"<?= GOOGLE_CLIENT_ID === '' ? ' disabled' : ' selected' ?>>Google account<?= GOOGLE_CLIENT_ID === '' ? ' (not set up)' : '' ?></option>
+                </select>
+              </label>
+              <input type="text" name="allowed_domain" class="mini-input test-domain" placeholder="School domain, e.g. student.myschool.edu.my" maxlength="100" style="display:none" title="Only Google accounts ending in this domain can take the test. Leave empty to allow any Google account.">
               <label class="chk">Pass mark <select name="pass_mark" class="mini-select"><option value="40">40%</option><option value="50" selected>50%</option><option value="60">60%</option><option value="70">70%</option></select></label>
               <button type="submit" class="btn btn-secondary btn-sm">Give as test</button>
             </form>
@@ -104,4 +111,13 @@ try {
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
+<script>
+  // Show the school-domain box only when students sign in with Google.
+  document.querySelectorAll('.test-form-row').forEach(function (row) {
+    var select = row.querySelector('.test-login'), domain = row.querySelector('.test-domain');
+    function sync() { domain.style.display = select.value === 'google' ? '' : 'none'; }
+    select.addEventListener('change', sync);
+    sync();
+  });
+</script>
 <?php admin_footer(['admin.js']); ?>
