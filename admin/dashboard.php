@@ -70,6 +70,39 @@ $quizzes = $pdo->query(
     <?php endif; ?>
   </div>
 
+  <div class="card source-card" id="import-card">
+    <div class="source-head"><strong>Import questions from a file</strong></div>
+    <p class="muted-left">Upload a Word (.docx), Excel (.xlsx), CSV or text file of questions. You review and edit them before the quiz is saved.</p>
+    <div class="source-row">
+      <input type="file" id="import-file" accept=".docx,.xlsx,.csv,.tsv,.txt,.md" aria-label="Question file">
+      <button type="button" class="btn" id="import-btn">Upload and review</button>
+    </div>
+    <input type="hidden" id="import-csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+    <p class="hint">Start from a template: <a href="import_template.php">Word</a> &middot; <a href="import_template.php?type=csv">Excel / CSV</a></p>
+    <p id="import-status"></p>
+    <details class="import-help">
+      <summary>How should the file look?</summary>
+      <pre>1. Which planet is known as the Red Planet?
+A. Venus
+B. Mars
+C. Earth
+D. Saturn
+Answer: B
+Explanation: Mars looks red because of iron oxide.   (optional)
+
+2. Which are programming languages? (select all)
+A. Python
+B. HTML
+C. Java
+D. Photoshop
+Answer: A, C
+
+3. The sun is a star.
+Answer: True</pre>
+      <p class="muted-left">Every question needs the four options A to D (or just "Answer: True/False") and an <code>Answer:</code> line. An <code>Explanation:</code> line becomes the feedback students see. Spreadsheets and Word tables use the columns Question, A, B, C, D, Answer, Explanation. PDF files cannot be read yet: save them as Word first.</p>
+    </details>
+  </div>
+
   <div class="list-header">
     <h1>Your quizzes</h1>
     <a href="quiz_edit.php" class="btn">+ New quiz</a>

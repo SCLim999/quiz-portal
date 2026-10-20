@@ -33,6 +33,7 @@ if ($quizId) {
       <input type="text" id="quiz-title" name="title" required value="<?= htmlspecialchars($quiz['title'] ?? '') ?>">
     </div>
 
+    <div id="import-notice"></div>
     <div id="questions-list"></div>
 
     <div class="editor-actions">
@@ -40,6 +41,13 @@ if ($quizId) {
       <button type="button" id="shuffle-questions" class="btn btn-secondary">Shuffle order</button>
       <?php if ($quiz): ?><a href="quiz_print.php?id=<?= (int) $quiz['id'] ?>" target="_blank" class="btn btn-secondary">Print answer key</a><?php endif; ?>
     </div>
+
+    <details class="card paste-card" id="file-import-card">
+      <summary>Upload questions from a file</summary>
+      <p class="muted-left">A Word (.docx), Excel (.xlsx), CSV or text file. The questions are added to this quiz so you can check them before saving. <a href="import_template.php">Word template</a> &middot; <a href="import_template.php?type=csv">Excel / CSV template</a></p>
+      <input type="hidden" id="import-csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+      <p><input type="file" id="import-file" accept=".docx,.xlsx,.csv,.tsv,.txt,.md" aria-label="Question file"> <button type="button" id="import-btn" class="btn btn-secondary btn-sm">Add questions from file</button> <span id="import-status" class="hint"></span></p>
+    </details>
 
     <details class="card paste-card">
       <summary>Paste questions from a spreadsheet or document</summary>

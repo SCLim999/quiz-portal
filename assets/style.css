@@ -524,3 +524,11 @@ html[data-theme="dark"] .rank-badge.first { background: #78350f; color: #fde68a;
 .test-form-row .tf-label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .mini-input { width: 250px; max-width: 100%; padding: 4px 8px; font-size: 0.8rem; display: inline-block; }
 .test-form-row .mini-input { width: 270px; max-width: 100%; }
+
+/* ── Importing questions from a file ── */
+#import-notice .success, #import-notice .error { margin-bottom: 14px; }
+#import-notice ul { margin: 6px 0 0; padding-left: 20px; }
+.import-help { margin-top: 10px; font-size: 0.88rem; }
+.import-help summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.import-help pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; overflow-x: auto; font-size: 0.82rem; line-height: 1.5; }
+#import-card input[type=file], #file-import-card input[type=file] { width: auto; max-width: 100%; }

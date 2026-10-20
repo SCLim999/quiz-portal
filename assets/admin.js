@@ -24,6 +24,42 @@
     return /^https?:\/\//i.test(url) ? url : '../' + url;
   }
 
+  // Sends a Word / Excel / CSV / text file to the server, which reads the questions out of it.
+  function uploadQuestionFile(file) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('csrf', document.getElementById('import-csrf').value);
+    return fetch('../api/import_parse.php', { method: 'POST', body: form }).then(function (r) {
+      return r.json().then(function (data) {
+        if (!r.ok) throw new Error(data.error || 'Could not read that file.');
+        return data;
+      });
+    });
+  }
+
+  // Dashboard: read the file, then open the quiz editor with the questions filled in for review.
+  const importBtn = document.getElementById('import-btn');
+  if (importBtn && !document.getElementById('questions-list')) {
+    importBtn.addEventListener('click', function () {
+      const status = document.getElementById('import-status');
+      const file = document.getElementById('import-file').files[0];
+      status.className = '';
+      if (!file) { status.textContent = 'Choose a file first.'; status.className = 'error'; return; }
+      importBtn.disabled = true;
+      status.textContent = 'Reading the file…';
+      uploadQuestionFile(file)
+        .then(function (data) {
+          try { sessionStorage.setItem('qp_import', JSON.stringify(data)); } catch (e) { throw new Error('Your browser blocked saving the questions. Open the quiz editor and use "Upload questions from a file" there.'); }
+          window.location.href = 'quiz_edit.php?import=1';
+        })
+        .catch(function (err) {
+          status.textContent = err.message;
+          status.className = 'error';
+          importBtn.disabled = false;
+        });
+    });
+  }
+
   // ── Quiz editor (admin/quiz_edit.php) ──
   const questionsList = document.getElementById('questions-list');
   if (questionsList) {
@@ -179,6 +215,54 @@
       }
       blocks.forEach(function (b) { questionsList.appendChild(b); });
       renumber();
+    });
+
+    // Questions read from an uploaded file: added to the editor for checking, with a note about anything that was skipped.
+    function applyImport(data) {
+      const blocks = questionsList.querySelectorAll('.question-block');
+      if (blocks.length === 1 && !blocks[0].querySelector('.q-text').value.trim() && !blocks[0].querySelector('.q-opt-a').value.trim()) {
+        blocks[0].remove(); // the empty starter question
+      }
+      data.questions.forEach(addQuestionBlock);
+      renumber();
+      const titleInput = document.getElementById('quiz-title');
+      if (!titleInput.value.trim() && data.title) titleInput.value = data.title;
+      const notice = document.getElementById('import-notice');
+      const warnings = data.warnings || [];
+      notice.innerHTML =
+        '<div class="success">' + data.count + ' question' + (data.count === 1 ? '' : 's') + ' read from the file. Check them below, then press <strong>Save quiz</strong>.</div>' +
+        (warnings.length
+          ? '<div class="error"><strong>' + warnings.length + ' item' + (warnings.length === 1 ? ' was' : 's were') + ' skipped:</strong><ul>' +
+            warnings.slice(0, 15).map(function (w) { return '<li>' + escapeHtml(w) + '</li>'; }).join('') +
+            (warnings.length > 15 ? '<li>…and ' + (warnings.length - 15) + ' more</li>' : '') + '</ul></div>'
+          : '');
+      notice.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Arriving from the dashboard's "Import questions from a file".
+    if (/[?&]import=1/.test(window.location.search)) {
+      let stored = null;
+      try { stored = JSON.parse(sessionStorage.getItem('qp_import') || 'null'); sessionStorage.removeItem('qp_import'); } catch (e) { /* ignore */ }
+      if (stored && stored.questions) applyImport(stored);
+    }
+
+    // The editor's own "Upload questions from a file".
+    document.getElementById('import-btn').addEventListener('click', function () {
+      const btn = this;
+      const status = document.getElementById('import-status');
+      const file = document.getElementById('import-file').files[0];
+      status.className = 'hint';
+      if (!file) { status.textContent = 'Choose a file first.'; status.className = 'error'; return; }
+      btn.disabled = true;
+      status.textContent = 'Reading the file…';
+      uploadQuestionFile(file)
+        .then(function (data) {
+          applyImport(data);
+          status.textContent = data.count + ' added.';
+          document.getElementById('import-file').value = '';
+        })
+        .catch(function (err) { status.textContent = err.message; status.className = 'error'; })
+        .then(function () { btn.disabled = false; });
     });
 
     // Paste import: "Question | A | B | C | D | Correct | Seconds" or "Question | True".
