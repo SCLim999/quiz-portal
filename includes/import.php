@@ -259,12 +259,12 @@ function import_read_docx(string $data): array
     if (substr($data, 0, 2) !== 'PK') {
         throw new RuntimeException('This does not look like a Word (.docx) file. If it is an older .doc file, save it again as .docx.');
     }
-    $entries = zip_entries($data);
-    $xml = zip_read($data, $entries, 'word/document.xml');
+    $entries = portal_zip_entries($data);
+    $xml = portal_zip_read($data, $entries, 'word/document.xml');
     if ($xml === null) {
         throw new RuntimeException('This does not look like a Word (.docx) file.');
     }
-    [$nums, $abstract] = import_docx_numbering(zip_read($data, $entries, 'word/numbering.xml'));
+    [$nums, $abstract] = import_docx_numbering(portal_zip_read($data, $entries, 'word/numbering.xml'));
     $dom = import_load_xml($xml);
     $body = $dom->getElementsByTagNameNS(IMPORT_W, 'body')->item(0);
     if (!$body) {
@@ -349,20 +349,20 @@ function import_read_xlsx(string $data): array
     if (substr($data, 0, 2) !== 'PK') {
         throw new RuntimeException('This does not look like an Excel (.xlsx) file.');
     }
-    $entries = zip_entries($data);
+    $entries = portal_zip_entries($data);
     $sheetName = null;
     foreach (array_keys($entries) as $name) {
         if (preg_match('#^xl/worksheets/sheet\d+\.xml$#', $name) && ($sheetName === null || strnatcmp($name, $sheetName) < 0)) {
             $sheetName = $name;
         }
     }
-    $sheetXml = $sheetName ? zip_read($data, $entries, $sheetName) : null;
+    $sheetXml = $sheetName ? portal_zip_read($data, $entries, $sheetName) : null;
     if ($sheetXml === null) {
         throw new RuntimeException('This does not look like an Excel (.xlsx) file.');
     }
 
     $shared = [];
-    $sharedXml = zip_read($data, $entries, 'xl/sharedStrings.xml');
+    $sharedXml = portal_zip_read($data, $entries, 'xl/sharedStrings.xml');
     if ($sharedXml !== null) {
         $sd = import_load_xml($sharedXml);
         foreach ($sd->getElementsByTagName('si') as $si) {
@@ -658,7 +658,7 @@ function import_template_docx(): string
         $body .= '<w:p><w:r><w:t xml:space="preserve">' . $esc($line) . '</w:t></w:r></w:p>';
     }
     $ns = 'xmlns:w="' . IMPORT_W . '"';
-    return zip_build([
+    return portal_zip_build([
         '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
         '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
         'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' . $ns . '><w:body>' . $body . '</w:body></w:document>',

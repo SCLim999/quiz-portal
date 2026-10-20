@@ -9,7 +9,7 @@ declare(strict_types=1);
 const ZIP_MAX_ENTRY_BYTES = 8388608; // refuse anything that unpacks to more than 8 MB (zip bombs)
 
 /** Lists the entries of a zip held in memory: name => [method, compressed size, offset of the local header]. */
-function zip_entries(string $data): array
+function portal_zip_entries(string $data): array
 {
     $len = strlen($data);
     $pos = strrpos($data, "PK\x05\x06");
@@ -32,7 +32,7 @@ function zip_entries(string $data): array
 }
 
 /** Unpacks one entry; null if the file has no entry of that name. */
-function zip_read(string $data, array $entries, string $name): ?string
+function portal_zip_read(string $data, array $entries, string $name): ?string
 {
     if (!isset($entries[$name])) {
         return null;
@@ -61,7 +61,7 @@ function zip_read(string $data, array $entries, string $name): ?string
 }
 
 /** Builds a zip (files stored without compression, which Word and Excel open fine). $files is name => contents. */
-function zip_build(array $files): string
+function portal_zip_build(array $files): string
 {
     $out = '';
     $central = '';
