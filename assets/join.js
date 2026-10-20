@@ -197,6 +197,11 @@
     if (pin.length !== 6 || pin === lastChecked) return;
     lastChecked = pin;
     errorEl.style.display = 'none';
+    // join.js and play/index.php are uploaded together; if only one is new, say so instead of misbehaving.
+    if (!$('google-row') || !$('nick-label') || !$('join-title')) {
+      showError('This join page is out of date on the server. Please tell your teacher to upload play/index.php.');
+      return;
+    }
     resetPasswordStep();
     fetch('../api/game_info.php?pin=' + encodeURIComponent(pin))
       .then(function (r) { return r.json(); })
