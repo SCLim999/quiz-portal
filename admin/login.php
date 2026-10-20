@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string) ($_POST['password'] ?? '');
 
     if (login_is_locked($pdo)) {
+        login_log($pdo, 'admin', 'password', $username, false, 'Blocked: too many failed attempts from this address');
         $error = 'Too many failed attempts. Please wait 15 minutes and try again.';
     } else {
         $stmt = $pdo->prepare('SELECT * FROM admins WHERE username = ?');
@@ -28,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($admin && password_verify($password, $admin['password_hash'])) {
             login_clear_failures($pdo);
+            login_log($pdo, 'admin', 'password', $admin['username'], true);
             session_regenerate_id(true);
             $_SESSION['admin_id'] = (int) $admin['id'];
             $_SESSION['admin_username'] = $admin['username'];
@@ -35,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         login_record_failure($pdo);
+        login_log($pdo, 'admin', 'password', $username, false, $admin ? 'Wrong password' : 'Unknown username');
         $error = 'Invalid username or password.';
     }
 }

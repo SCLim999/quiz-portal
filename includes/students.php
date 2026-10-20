@@ -13,10 +13,11 @@ function student_normalize_id(string $raw): ?string
 }
 
 /** Returns [student row, null] on success or [null, error message]. Failures are counted per student ID. */
-function student_authenticate(PDO $pdo, string $studentId, string $password): array
+function student_authenticate(PDO $pdo, string $studentId, string $password, string $area = 'student'): array
 {
     $key = 'S:' . $studentId;
     if (login_is_locked($pdo, $key)) {
+        login_log($pdo, $area, 'password', $studentId, false, 'Blocked: too many failed attempts for this student ID');
         return [null, 'Too many failed attempts for this student ID. Wait 15 minutes, or ask your instructor to reset your password.'];
     }
 
@@ -28,10 +29,12 @@ function student_authenticate(PDO $pdo, string $studentId, string $password): ar
     $hash = $student['password_hash'] ?? '$2y$10$0B.CNAr8ATpqVGf9MQrZIOsuCWTD3DYRoZdlU57Y9nWxP3mdGseUe';
     if (!password_verify($password, $hash) || !$student) {
         login_record_failure($pdo, $key);
+        login_log($pdo, $area, 'password', $studentId, false, $student ? 'Wrong password' : 'Unknown student ID');
         return [null, 'Student ID or password is not correct.'];
     }
 
     login_clear_failures($pdo, $key);
+    login_log($pdo, $area, 'password', $studentId, true);
     return [$student, null];
 }
 
@@ -167,13 +170,14 @@ function student_from_claims(PDO $pdo, array $claims): array
 }
 
 /** Checks a Google ID token with Google, then finds the student. Returns [student row, null, 200] or [null, message, status]. */
-function student_from_google(PDO $pdo, string $credential): array
+function student_from_google(PDO $pdo, string $credential, string $area = 'student'): array
 {
     require_once __DIR__ . '/google.php';
     if (GOOGLE_CLIENT_ID === '') {
         return [null, 'Google sign-in is not set up on this server. Log in with your student ID instead.', 503];
     }
     if (login_is_locked($pdo)) {
+        login_log($pdo, $area, 'google', null, false, 'Blocked: too many failed attempts from this address');
         return [null, 'Too many failed attempts. Please wait 15 minutes and try again.', 429];
     }
     if (strlen($credential) > 4096 || !preg_match('/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/', $credential)) {
@@ -183,16 +187,22 @@ function student_from_google(PDO $pdo, string $credential): array
         $claims = google_verify_credential($credential);
     } catch (RuntimeException $e) {
         login_record_failure($pdo);
+        login_log($pdo, $area, 'google', null, false, $e->getMessage());
         return [null, $e->getMessage(), 401];
     }
     $problem = google_check_claims($claims, GOOGLE_CLIENT_ID, time());
     if ($problem !== null) {
         login_record_failure($pdo);
+        login_log($pdo, $area, 'google', (string) ($claims['email'] ?? ''), false, $problem);
         return [null, $problem, 401];
     }
     $result = student_from_claims($pdo, $claims);
+    $email = strtolower(trim((string) ($claims['email'] ?? '')));
     if ($result[0] === null) {
         login_record_failure($pdo);
+        login_log($pdo, $area, 'google', $email, false, 'Google email is not on the class list');
+    } else {
+        login_log($pdo, $area, 'google', $email . ' (' . $result[0]['student_id'] . ')', true);
     }
     return $result;
 }

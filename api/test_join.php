@@ -41,16 +41,21 @@ if ($mode === 'google') {
     try {
         $claims = google_verify_credential($credential);
     } catch (RuntimeException $e) {
+        login_log($pdo, 'test', 'google', null, false, $e->getMessage());
         json_error($e->getMessage(), 401);
     }
     $problem = google_check_claims($claims, GOOGLE_CLIENT_ID, time());
     if ($problem !== null) {
+        login_log($pdo, 'test', 'google', (string) ($claims['email'] ?? ''), false, $problem);
         json_error($problem, 401);
     }
+    $googleEmail = strtolower(trim((string) ($claims['email'] ?? '')));
     $result = test_google_start($pdo, $test, $claims);
     if ($result['error'] !== null) {
+        login_log($pdo, 'test', 'google', $googleEmail, false, $result['error']);
         json_error($result['error'], $result['status']);
     }
+    login_log($pdo, 'test', 'google', $googleEmail, true);
     session_regenerate_id(true);
     $_SESSION['test_attempt_id'] = $result['attempt_id'];
     json_response(['success' => true, 'kind' => 'test']);
@@ -59,7 +64,7 @@ if ($mode === 'google') {
     if ($studentId === null) {
         json_error('Enter your student ID.');
     }
-    [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''));
+    [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''), 'test');
     if ($student === null) {
         json_error($authError, 401);
     }

@@ -30,7 +30,7 @@ if ($requireId) {
     $credential = (string) ($_POST['credential'] ?? '');
     if ($credential !== '') {
         // Signed in with Google: the student is found by the email on the class list, no password needed.
-        [$student, $googleError, $googleStatus] = student_from_google($pdo, $credential);
+        [$student, $googleError, $googleStatus] = student_from_google($pdo, $credential, 'game');
         if ($student === null) {
             json_error($googleError, $googleStatus);
         }
@@ -40,7 +40,7 @@ if ($requireId) {
         if ($studentId === null) {
             json_error('Enter your student ID.');
         }
-        [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''));
+        [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''), 'game');
         if ($student === null) {
             json_error($authError, 401);
         }

@@ -17,7 +17,7 @@ if ($new === $current) {
     json_error('The new password must be different from the current one.');
 }
 
-[$student, $error] = student_authenticate($pdo, $studentId, $current);
+[$student, $error] = student_authenticate($pdo, $studentId, $current, 'password');
 if ($student === null) {
     json_error($error === 'Student ID or password is not correct.' ? 'Your student ID or current password is not correct.' : $error);
 }

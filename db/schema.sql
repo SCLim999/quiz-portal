@@ -154,3 +154,18 @@ CREATE TABLE test_answers (
   explanation TEXT NULL,
   FOREIGN KEY (attempt_id) REFERENCES test_attempts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE TABLE login_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  area VARCHAR(12) NOT NULL,
+  method VARCHAR(12) NOT NULL,
+  identity VARCHAR(190) NULL,
+  success TINYINT(1) NOT NULL DEFAULT 0,
+  detail VARCHAR(200) NULL,
+  ip VARCHAR(45) NOT NULL,
+  user_agent VARCHAR(255) NULL,
+  INDEX idx_log_time (created_at),
+  INDEX idx_log_identity (identity),
+  INDEX idx_log_ip (ip)
+) ENGINE=InnoDB;

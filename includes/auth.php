@@ -3,6 +3,16 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
 
+// The login log is optional: if its file is not uploaded yet, logging is simply skipped.
+if (is_file(__DIR__ . '/loginlog.php')) {
+    require_once __DIR__ . '/loginlog.php';
+}
+if (!function_exists('login_log')) {
+    function login_log(PDO $pdo, string $area, string $method, ?string $identity, bool $success, ?string $detail = null): void
+    {
+    }
+}
+
 function require_admin(string $loginRelPath = 'login.php'): array
 {
     if (empty($_SESSION['admin_id'])) {
