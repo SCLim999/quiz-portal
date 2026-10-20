@@ -70,6 +70,18 @@
     btn.style.display = 'none';
     $('nick-label').textContent = 'Your full name';
     $('join-title').textContent = 'Take a test';
+    loadGoogle();
+  }
+
+  // A live game that asks for a student login: Google sign-in is offered next to the student ID and password.
+  function showGoogleAlongside(info) {
+    googleClientId = info.google_client_id;
+    $('google-row').style.display = '';
+    $('google-hint').textContent = 'Or sign in with your school Google account (your Google email must be on your teacher\'s class list).';
+    loadGoogle();
+  }
+
+  function loadGoogle() {
     if (window.google && google.accounts && google.accounts.id) { renderGoogle(); return; }
     if (googleScript) return;
     googleScript = document.createElement('script');
@@ -93,10 +105,11 @@
 
   function onGoogleCredential(response) {
     errorEl.style.display = 'none';
-    post('../api/test_join.php', { pin: pinInput.value.trim(), credential: response.credential })
+    const isTest = kind === 'test';
+    post(isTest ? '../api/test_join.php' : '../api/player_join.php', { pin: pinInput.value.trim(), credential: response.credential })
       .then(function (res) {
         if (!res.ok) throw new Error(res.data.error || 'Could not sign you in.');
-        window.location.href = '../test/take.php';
+        window.location.href = isTest ? '../test/take.php' : 'play.php';
       })
       .catch(function (err) { showError(err.message); });
   }
@@ -197,6 +210,7 @@
         hideGoogle();
         const need = !!(info && info.require_id);
         applyMode(need);
+        if (kind === 'game' && need && info.google_client_id) showGoogleAlongside(info);
         if (document.activeElement !== pinInput) (need ? idInput : nickInput).focus();
       })
       .catch(function () { /* the join request will report any problem */ });

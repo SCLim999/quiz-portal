@@ -17,17 +17,25 @@ require_once __DIR__ . '/includes/db.php';
       Quiz Portal
     </div>
     <h1>Learn by playing</h1>
-    <p class="landing-sub">Join a live quiz with your class, or sign in to host one.</p>
+    <p class="landing-sub">Join a live quiz or take a test with your class, or sign in to host one.</p>
     <div class="landing-card">
       <form action="join.php" method="get">
-        <label for="pin">Game code</label>
+        <label for="pin">Game or test code</label>
         <input class="code-input" type="text" id="pin" name="pin" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="123456" autocomplete="off" required>
-        <button type="submit" class="btn btn-block">Join game</button>
+        <button type="submit" class="btn btn-block">Join</button>
       </form>
-      <div class="divider">or</div>
+      <?php if (GOOGLE_CLIENT_ID !== ''): ?>
+        <div class="divider">Students: see your results</div>
+        <div id="student-google" class="google-wrap" data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>" data-api="api/student_google.php" data-redirect="play/me.php"></div>
+        <p id="student-google-error" class="error" style="display:none;margin-top:12px;"></p>
+      <?php endif; ?>
+      <div class="divider">Teachers</div>
       <a href="admin/login.php" class="btn btn-secondary btn-block" style="margin-top:12px;">Teacher sign in</a>
     </div>
     <div class="landing-steps"><span>1 &middot; Enter the code</span><span>2 &middot; Log in</span><span>3 &middot; Answer fast</span></div>
   </div>
+<?php if (GOOGLE_CLIENT_ID !== ''): ?>
+  <script src="assets/student_google.js?v=<?= asset_v('assets/student_google.js') ?>"></script>
+<?php endif; ?>
 </body>
 </html>

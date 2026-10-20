@@ -112,6 +112,11 @@ function option_text_list(array $q, string $letters): string
 <body class="join-page">
   <div class="join-card">
     <h1>My results</h1>
+    <?php if (GOOGLE_CLIENT_ID !== ''): ?>
+      <div id="student-google" class="google-wrap" data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>" data-api="../api/student_google.php" data-redirect="me.php"></div>
+      <p id="student-google-error" class="error" style="display:none;margin-top:12px;"></p>
+      <div class="or-divider"><span>or use your student ID</span></div>
+    <?php endif; ?>
     <form id="me-form">
       <label for="me-id">Student ID</label>
       <input type="text" id="me-id" maxlength="20" autocomplete="username" autocapitalize="characters" required>
@@ -131,6 +136,7 @@ function option_text_list(array $q, string $letters): string
     <p class="link-row"><a href="index.php">&larr; Join a game</a> &nbsp;&middot;&nbsp; <a href="password.php">Change my password</a></p>
   </div>
   <script src="../assets/me.js?v=<?= asset_v('assets/me.js') ?>"></script>
+  <?php if (GOOGLE_CLIENT_ID !== ''): ?><script src="../assets/student_google.js?v=<?= asset_v('assets/student_google.js') ?>"></script><?php endif; ?>
 </body>
 <?php else: ?>
 <body class="student-page">

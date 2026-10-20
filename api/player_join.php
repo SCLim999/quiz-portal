@@ -27,16 +27,26 @@ $chosenAvatar = avatar_valid($_POST['avatar'] ?? null) ? (string) $_POST['avatar
 $avatar = $chosenAvatar ?? avatar_random();
 
 if ($requireId) {
-    $studentId = student_normalize_id((string) ($_POST['student_id'] ?? ''));
-    if ($studentId === null) {
-        json_error('Enter your student ID.');
-    }
-    [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''));
-    if ($student === null) {
-        json_error($authError, 401);
-    }
-    if ((int) $student['must_change'] === 1) {
-        json_response(['must_change' => true]);
+    $credential = (string) ($_POST['credential'] ?? '');
+    if ($credential !== '') {
+        // Signed in with Google: the student is found by the email on the class list, no password needed.
+        [$student, $googleError, $googleStatus] = student_from_google($pdo, $credential);
+        if ($student === null) {
+            json_error($googleError, $googleStatus);
+        }
+        $studentId = $student['student_id'];
+    } else {
+        $studentId = student_normalize_id((string) ($_POST['student_id'] ?? ''));
+        if ($studentId === null) {
+            json_error('Enter your student ID.');
+        }
+        [$student, $authError] = student_authenticate($pdo, $studentId, (string) ($_POST['password'] ?? ''));
+        if ($student === null) {
+            json_error($authError, 401);
+        }
+        if ((int) $student['must_change'] === 1) {
+            json_response(['must_change' => true]);
+        }
     }
     $nickname = (string) $student['name'];
 

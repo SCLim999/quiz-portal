@@ -38,7 +38,7 @@ $stmt->execute([$email]);
 $admin = $stmt->fetch();
 if (!$admin) {
     login_record_failure($pdo);
-    json_error("$email is not an instructor account. Ask an existing instructor to add it, or sign in with a username and password.", 403);
+    json_error("$email is not an instructor account. This page is for teachers. If you are a student, go back to the main page and enter your game or test code, or use \"Students: sign in with Google\" there. Teachers: ask an existing instructor to add you, or sign in with a username and password.", 403);
 }
 
 login_clear_failures($pdo);

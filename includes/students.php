@@ -146,3 +146,53 @@ function students_import(PDO $pdo, array $lines): array
     }
     return $result;
 }
+
+/**
+ * The student a verified Google sign-in belongs to, found by the email on the class list (Students page).
+ * Returns [student row, null, 200] or [null, error message, HTTP status].
+ */
+function student_from_claims(PDO $pdo, array $claims): array
+{
+    $email = strtolower(trim((string) ($claims['email'] ?? '')));
+    if ($email === '') {
+        return [null, 'Google did not share an email address.', 401];
+    }
+    $stmt = $pdo->prepare('SELECT * FROM students WHERE email = ?');
+    $stmt->execute([$email]);
+    $student = $stmt->fetch();
+    if (!$student) {
+        return [null, "Your Google account ($email) is not on the class list. Ask your teacher to add your Google email on the Students page, or log in with your student ID.", 403];
+    }
+    return [$student, null, 200];
+}
+
+/** Checks a Google ID token with Google, then finds the student. Returns [student row, null, 200] or [null, message, status]. */
+function student_from_google(PDO $pdo, string $credential): array
+{
+    require_once __DIR__ . '/google.php';
+    if (GOOGLE_CLIENT_ID === '') {
+        return [null, 'Google sign-in is not set up on this server. Log in with your student ID instead.', 503];
+    }
+    if (login_is_locked($pdo)) {
+        return [null, 'Too many failed attempts. Please wait 15 minutes and try again.', 429];
+    }
+    if (strlen($credential) > 4096 || !preg_match('/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/', $credential)) {
+        return [null, 'Invalid sign-in.', 400];
+    }
+    try {
+        $claims = google_verify_credential($credential);
+    } catch (RuntimeException $e) {
+        login_record_failure($pdo);
+        return [null, $e->getMessage(), 401];
+    }
+    $problem = google_check_claims($claims, GOOGLE_CLIENT_ID, time());
+    if ($problem !== null) {
+        login_record_failure($pdo);
+        return [null, $problem, 401];
+    }
+    $result = student_from_claims($pdo, $claims);
+    if ($result[0] === null) {
+        login_record_failure($pdo);
+    }
+    return $result;
+}

@@ -15,7 +15,8 @@ $stmt = $pdo->prepare("SELECT require_id FROM games WHERE pin = ? AND status != 
 $stmt->execute([$pin]);
 $game = $stmt->fetch();
 if ($game) {
-    json_response(['kind' => 'game', 'require_id' => (int) $game['require_id'] === 1]);
+    $needId = (int) $game['require_id'] === 1;
+    json_response(['kind' => 'game', 'require_id' => $needId, 'google_client_id' => $needId && GOOGLE_CLIENT_ID !== '' ? GOOGLE_CLIENT_ID : null]);
 }
 
 // Not a live game: it may be the code of a test.
