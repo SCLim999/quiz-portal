@@ -20,7 +20,11 @@ unset($_SESSION['flash']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_valid()) {
     $action = (string) ($_POST['action'] ?? '');
-    if ($action === 'leave') {
+    if ($action === 'shuffle') {
+        $mode = (!empty($_POST['shuffle_questions']) ? TEST_SHUFFLE_QUESTIONS : 0) | (!empty($_POST['shuffle_options']) ? TEST_SHUFFLE_OPTIONS : 0);
+        $pdo->prepare('UPDATE tests SET shuffle_mode = ? WHERE id = ?')->execute([$mode, $testId]);
+        $_SESSION['flash'] = ['success', $mode === 0 ? 'Every student will now see the questions in the same order. Students who already started keep what they have.' : 'Saved. Students who open the test from now on get their own random order; students who already started keep the order they have.'];
+    } elseif ($action === 'leave') {
         $mode = (int) ($_POST['mode'] ?? -1);
         if (!isset(TEST_LEAVE_MODES[$mode])) {
             $_SESSION['flash'] = ['error', 'Choose one of the listed options.'];
@@ -133,6 +137,23 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
   </div>
 
   <?php if ($flash): ?><p class="<?= $flash[0] === 'success' ? 'success' : 'error' ?>"><?= htmlspecialchars($flash[1]) ?></p><?php endif; ?>
+
+  <?php
+  $quizQuestions = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ?');
+  $quizQuestions->execute([$test['quiz_id']]);
+  $linked = count(array_filter($quizQuestions->fetchAll(), 'test_options_refer_to_each_other'));
+  ?>
+  <div class="card shuffle-card" style="margin-bottom:18px;">
+    <strong>Random order for each student</strong>
+    <form method="post" class="time-form">
+      <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+      <input type="hidden" name="action" value="shuffle">
+      <label class="chk"><input type="checkbox" name="shuffle_questions" value="1"<?= ((int) $test['shuffle_mode'] & TEST_SHUFFLE_QUESTIONS) ? ' checked' : '' ?>> Each student sees the questions in a different random order</label>
+      <label class="chk"><input type="checkbox" name="shuffle_options" value="1"<?= ((int) $test['shuffle_mode'] & TEST_SHUFFLE_OPTIONS) ? ' checked' : '' ?>> Also put each question's answers (A to D) in a different order</label>
+      <button type="submit" class="btn btn-sm">Save</button>
+    </form>
+    <p class="muted-left">Neighbours cannot follow each other's screens. A student's order stays the same if they refresh, and their result and feedback show the questions in the order they saw. True/false questions keep True first.<?= $linked > 0 ? ' <strong>' . $linked . ' question' . ($linked === 1 ? '' : 's') . ' in this quiz ' . ($linked === 1 ? 'has' : 'have') . ' an answer such as "All of the above" or "A and B"; those keep their answers in the original order.</strong>' : '' ?></p>
+  </div>
 
   <div class="card guard-card" style="margin-bottom:18px;">
     <strong>Cheating controls</strong>

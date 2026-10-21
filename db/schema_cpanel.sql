@@ -122,6 +122,7 @@ CREATE TABLE tests (
   restricted TINYINT(1) NOT NULL DEFAULT 0,
   time_limit_minutes SMALLINT NULL,
   leave_action TINYINT NOT NULL DEFAULT 0,
+  shuffle_mode TINYINT NOT NULL DEFAULT 0,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
@@ -141,6 +142,8 @@ CREATE TABLE test_attempts (
   timed_out TINYINT(1) NOT NULL DEFAULT 0,
   leave_count SMALLINT NOT NULL DEFAULT 0,
   submit_reason VARCHAR(10) NULL,
+  shuffle_seed INT NULL,
+  shuffle_mode TINYINT NOT NULL DEFAULT 0,
   UNIQUE KEY uniq_student_per_test (test_id, student_id),
   UNIQUE KEY uniq_email_per_test (test_id, email),
   FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE
@@ -155,6 +158,8 @@ CREATE TABLE test_answers (
   image_url VARCHAR(300) NULL,
   options TEXT NOT NULL,
   correct_set VARCHAR(4) NOT NULL,
+  display_pos INT NULL,
+  order_letters VARCHAR(4) NULL,
   selected VARCHAR(4) NOT NULL DEFAULT '',
   is_correct TINYINT(1) NOT NULL DEFAULT 0,
   explanation TEXT NULL,

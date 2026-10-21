@@ -63,5 +63,5 @@ $answers = test_attempt_answers($pdo, $attemptId);
   </form>
 
   <h2>Answers</h2>
-  <?php test_render_review($answers); ?>
+  <?php test_render_review($answers, true); ?>
 <?php admin_footer(); ?>

@@ -51,6 +51,7 @@ if ($submitted) {
     $stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_index');
     $stmt->execute([$attempt['quiz_id']]);
     $questions = $stmt->fetchAll();
+    [$questions, $letterOrder] = test_view_order($questions, $attempt); // this student's own order
 }
 $blank = $wrong = 0;
 foreach ($answers as $a) {
@@ -90,6 +91,9 @@ foreach ($answers as $a) {
         Copying, pasting, right-clicking and printing are switched off, and your teacher can see each time you leave the window.
       </div>
     <?php endif; ?>
+    <?php if (!$submitted && $questions && (int) $attempt['shuffle_mode'] > 0 && $attempt['shuffle_seed']): ?>
+      <p class="hint">The questions are in a different order for each student, so do not worry if a friend's test looks different.</p>
+    <?php endif; ?>
     <?php if (!$submitted && $questions): ?>
       <p class="hint">Answer every question, then press <strong>Submit test</strong> at the bottom. You will see your mark, the correct answers and feedback straight away. You can only submit once.</p>
     <?php endif; ?>
@@ -125,16 +129,16 @@ foreach ($answers as $a) {
   <form id="test-form" data-attempt="<?= (int) $attempt['id'] ?>" data-total="<?= count($questions) ?>" data-seconds-left="<?= $secondsLeft === null ? '' : (int) $secondsLeft ?>" data-leave-action="<?= (int) $attempt['leave_action'] ?>" data-leave-count="<?= (int) $attempt['leave_count'] ?>" data-draft="<?= htmlspecialchars((string) ($attempt['draft'] ?? '')) ?>" autocomplete="off">
     <?php foreach ($questions as $i => $q):
         $multi = ($q['type'] ?? 'mcq') === 'multi';
-        $letters = ($q['type'] ?? 'mcq') === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd']; ?>
+        $letters = str_split($letterOrder[(int) $q['id']]); ?>
       <fieldset class="tq card" data-qid="<?= (int) $q['id'] ?>" data-multi="<?= $multi ? 1 : 0 ?>">
         <legend><span class="tq-num">Question <?= $i + 1 ?> of <?= count($questions) ?></span><?= $multi ? '<span class="tq-hint">Select all that apply</span>' : '' ?></legend>
         <div class="tq-text"><?= nl2br(htmlspecialchars($q['question_text'])) ?></div>
         <?php if (!empty($q['image_url'])): ?><img class="rv-img" src="<?= htmlspecialchars(test_image_src($q['image_url'])) ?>" alt=""><?php endif; ?>
         <div class="tq-opts">
-          <?php foreach ($letters as $l): ?>
+          <?php foreach ($letters as $shownIndex => $l): ?>
             <label class="tq-opt">
               <input type="<?= $multi ? 'checkbox' : 'radio' ?>" name="q<?= (int) $q['id'] ?>" value="<?= $l ?>">
-              <span class="tq-letter"><?= strtoupper($l) ?></span>
+              <span class="tq-letter"><?= chr(65 + $shownIndex) ?></span>
               <span class="tq-label"><?= htmlspecialchars($q['option_' . $l]) ?></span>
             </label>
           <?php endforeach; ?>

@@ -84,6 +84,13 @@ function migration_list(): array
             ['add_column', 'test_attempts', 'submit_reason', 'VARCHAR(10) NULL'],
             ['create_table', 'test_events', "CREATE TABLE test_events (id BIGINT AUTO_INCREMENT PRIMARY KEY, attempt_id INT NOT NULL, kind VARCHAR(12) NOT NULL, detail VARCHAR(100) NULL, created_at DATETIME NOT NULL, INDEX idx_event_attempt (attempt_id), FOREIGN KEY (attempt_id) REFERENCES test_attempts(id) ON DELETE CASCADE) $t"],
         ]],
+        ['id' => '015_test_shuffle', 'title' => 'Random question order for tests', 'steps' => [
+            ['add_column', 'tests', 'shuffle_mode', 'TINYINT NOT NULL DEFAULT 0'],
+            ['add_column', 'test_attempts', 'shuffle_seed', 'INT NULL'],
+            ['add_column', 'test_attempts', 'shuffle_mode', 'TINYINT NOT NULL DEFAULT 0'],
+            ['add_column', 'test_answers', 'display_pos', 'INT NULL'],
+            ['add_column', 'test_answers', 'order_letters', 'VARCHAR(4) NULL'],
+        ]],
     ];
 }
 

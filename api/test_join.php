@@ -102,7 +102,8 @@ if ($mode === 'google') {
 }
 
 try {
-    $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, email, name, started_at) VALUES (?, ?, ?, ?, ?)')->execute([$test['id'], $studentId, $email, mb_substr($name, 0, 60), date('Y-m-d H:i:s')]);
+    $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, email, name, started_at, shuffle_seed, shuffle_mode) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute(array_merge([$test['id'], $studentId, $email, mb_substr($name, 0, 60), date('Y-m-d H:i:s')], test_new_shuffle($test)));
 } catch (PDOException $e) {
     json_error('You have already started this test.');
 }

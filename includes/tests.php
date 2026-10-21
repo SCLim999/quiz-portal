@@ -96,8 +96,8 @@ function test_google_start(PDO $pdo, array $test, array $claims): array
         $name = ucfirst((string) strstr($email, '@', true));
     }
     try {
-        $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, email, name, started_at) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$test['id'], $student ? $student['student_id'] : null, $email, mb_substr($name, 0, 60), date('Y-m-d H:i:s')]);
+        $pdo->prepare('INSERT INTO test_attempts (test_id, student_id, email, name, started_at, shuffle_seed, shuffle_mode) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute(array_merge([$test['id'], $student ? $student['student_id'] : null, $email, mb_substr($name, 0, 60), date('Y-m-d H:i:s')], test_new_shuffle($test)));
     } catch (PDOException $e) {
         return ['error' => 'You have already started this test.', 'status' => 409, 'attempt_id' => null];
     }
@@ -156,32 +156,34 @@ function test_pct_text(float $pct): string
 /** The marked questions of one attempt, in order. */
 function test_attempt_answers(PDO $pdo, int $attemptId): array
 {
-    $stmt = $pdo->prepare('SELECT * FROM test_answers WHERE attempt_id = ? ORDER BY position');
+    $stmt = $pdo->prepare('SELECT * FROM test_answers WHERE attempt_id = ? ORDER BY COALESCE(display_pos, position)');
     $stmt->execute([$attemptId]);
     return $stmt->fetchAll();
 }
 
 /** Prints the question-by-question review (used for the student's result and the teacher's view). */
-function test_render_review(array $answers): void
+function test_render_review(array $answers, bool $teacherView = false): void
 {
     foreach ($answers as $a) {
         $opts = json_decode((string) $a['options'], true) ?: [];
-        $letters = $a['type'] === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd'];
+        // options are listed in the order this student saw them (the letters A, B, C... follow that order)
+        $letters = !empty($a['order_letters']) ? str_split((string) $a['order_letters']) : ($a['type'] === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd']);
+        $shownNo = (int) ($a['display_pos'] ?? $a['position']) + 1;
         $correct = (string) $a['correct_set'];
         $picked = (string) $a['selected'];
         $state = $picked === '' ? 'blank' : ((int) $a['is_correct'] === 1 ? 'right' : 'wrong');
         $mark = ['right' => '&#10003; Correct', 'wrong' => '&#10007; Incorrect', 'blank' => '&ndash; Not answered'][$state];
         ?>
         <div class="rv-card rv-<?= $state ?>">
-          <div class="rv-head"><span class="rv-num">Question <?= (int) $a['position'] + 1 ?></span><span class="rv-mark"><?= $mark ?> &middot; <?= $state === 'right' ? '1' : '0' ?> / 1</span></div>
+          <div class="rv-head"><span class="rv-num">Question <?= $shownNo ?><?= $teacherView && $shownNo !== (int) $a['position'] + 1 ? ' <small>(question ' . ((int) $a['position'] + 1) . ' in the quiz)</small>' : '' ?></span><span class="rv-mark"><?= $mark ?> &middot; <?= $state === 'right' ? '1' : '0' ?> / 1</span></div>
           <div class="rv-q"><?= nl2br(htmlspecialchars((string) $a['question_text'])) ?></div>
           <?php if (!empty($a['image_url'])): ?><img class="rv-img" src="<?= htmlspecialchars(test_image_src($a['image_url'])) ?>" alt=""><?php endif; ?>
           <ul class="rv-opts">
-            <?php foreach ($letters as $l):
+            <?php foreach ($letters as $shownIndex => $l):
                 $isRight = strpos($correct, $l) !== false;
                 $isPicked = strpos($picked, $l) !== false; ?>
               <li class="<?= $isRight ? 'is-correct' : '' ?> <?= $isPicked ? 'is-picked' : '' ?>">
-                <span class="rv-letter"><?= strtoupper($l) ?></span>
+                <span class="rv-letter"><?= chr(65 + $shownIndex) ?></span>
                 <span class="rv-text"><?= htmlspecialchars((string) ($opts[$l] ?? '')) ?></span>
                 <?php if ($isPicked): ?><span class="rv-tag you">Your answer</span><?php endif; ?>
                 <?php if ($isRight): ?><span class="rv-tag ok">Correct answer</span><?php endif; ?>
@@ -268,9 +270,14 @@ function test_mark_attempt(PDO $pdo, array $attempt, array $given, bool $timedOu
             return false;
         }
         $insert = $pdo->prepare(
-            'INSERT INTO test_answers (attempt_id, position, question_text, type, image_url, options, correct_set, selected, is_correct, explanation)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO test_answers (attempt_id, position, question_text, type, image_url, options, correct_set, selected, is_correct, explanation, display_pos, order_letters)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
+        [$ordered, $letterOrder] = test_view_order($questions, $attempt);
+        $displayPos = [];
+        foreach ($ordered as $shownIndex => $oq) {
+            $displayPos[(int) $oq['id']] = $shownIndex;
+        }
         $score = 0;
         foreach ($questions as $i => $q) {
             $selected = test_clean_selection((string) ($given[(string) $q['id']] ?? ''), $q);
@@ -281,6 +288,7 @@ function test_mark_attempt(PDO $pdo, array $attempt, array $given, bool $timedOu
             $insert->execute([
                 $attempt['id'], $i, $q['question_text'], $q['type'] ?? 'mcq', $q['image_url'] ?: null, $options, $correct, $selected, $isCorrect,
                 ($q['explanation'] ?? '') !== '' ? $q['explanation'] : null,
+                $displayPos[(int) $q['id']] ?? $i, $letterOrder[(int) $q['id']] ?? null,
             ]);
         }
         $pdo->prepare('UPDATE test_attempts SET submitted_at = ?, score = ?, total = ?, timed_out = ?, submit_reason = ?, draft = NULL WHERE id = ?')
@@ -352,4 +360,59 @@ function test_log_event(PDO $pdo, int $attemptId, string $kind, ?string $detail 
     } catch (Throwable $e) {
         // never let a log problem disturb a student's test
     }
+}
+
+// ───────────────────────── random order for each student ─────────────────────────
+
+const TEST_SHUFFLE_QUESTIONS = 1; // each student sees the questions in their own order
+const TEST_SHUFFLE_OPTIONS = 2;   // ...and the A to D answers in their own order
+
+/** True if an answer option points at another option ("All of the above", "A and B"), so moving the options would make it wrong. */
+function test_options_refer_to_each_other(array $q): bool
+{
+    foreach (['a', 'b', 'c', 'd'] as $l) {
+        $t = (string) ($q['option_' . $l] ?? '');
+        if (preg_match('/\b(all|none|both|neither)\s+of\s+(the\s+)?(above|these|them)\b/i', $t)
+            || preg_match('/\b([Oo]ptions?|[Aa]nswers?|[Cc]hoices?)\s+\(?[A-D]\b|\b([Bb]oth|[Ee]ither|[Nn]either)\s+(of\s+)?\(?[A-D]\b|\b[A-D]\s*(and|&|or|,)\s*[A-D]\b/', $t)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function test_shuffle_key(int $seed, string $label): int
+{
+    return (int) crc32($seed . ':' . $label);
+}
+
+/** The seed and mode saved on a new attempt, so the student's order stays the same on every visit. */
+function test_new_shuffle(array $test): array
+{
+    $mode = (int) ($test['shuffle_mode'] ?? 0);
+    return [$mode > 0 ? random_int(1, 2147483646) : null, $mode];
+}
+
+/**
+ * The order one student sees: [questions in display order, question id => answer letters in display order (e.g. "cabd")].
+ * It is worked out from the attempt's saved seed, so it is the same each time the page is opened. True/false questions
+ * and questions whose options refer to each other keep their option order.
+ */
+function test_view_order(array $questions, array $attempt): array
+{
+    $mode = (int) ($attempt['shuffle_mode'] ?? 0);
+    $seed = (int) ($attempt['shuffle_seed'] ?? 0);
+    $ordered = array_values($questions);
+    if ($seed !== 0 && ($mode & TEST_SHUFFLE_QUESTIONS)) {
+        usort($ordered, fn($a, $b) => test_shuffle_key($seed, 'q' . $a['id']) <=> test_shuffle_key($seed, 'q' . $b['id']) ?: (int) $a['id'] <=> (int) $b['id']);
+    }
+    $letters = [];
+    foreach ($ordered as $q) {
+        $type = $q['type'] ?? 'mcq';
+        $set = $type === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd'];
+        if ($seed !== 0 && ($mode & TEST_SHUFFLE_OPTIONS) && $type !== 'tf' && !test_options_refer_to_each_other($q)) {
+            usort($set, fn($x, $y) => test_shuffle_key($seed, 'o' . $q['id'] . $x) <=> test_shuffle_key($seed, 'o' . $q['id'] . $y));
+        }
+        $letters[(int) $q['id']] = implode('', $set);
+    }
+    return [$ordered, $letters];
 }

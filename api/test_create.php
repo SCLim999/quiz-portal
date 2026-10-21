@@ -56,10 +56,11 @@ $leaveAction = (int) ($_POST['leave_action'] ?? 0);
 if (!isset(TEST_LEAVE_MODES[$leaveAction])) {
     $leaveAction = 0;
 }
+$shuffleMode = (!empty($_POST['shuffle_questions']) ? TEST_SHUFFLE_QUESTIONS : 0) | (!empty($_POST['shuffle_options']) ? TEST_SHUFFLE_OPTIONS : 0);
 $code = test_generate_code($pdo);
 
-$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain, roster_only, time_limit_minutes, leave_action) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain, $rosterOnly, $timeLimit, $leaveAction]);
+$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain, roster_only, time_limit_minutes, leave_action, shuffle_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain, $rosterOnly, $timeLimit, $leaveAction, $shuffleMode]);
 
 header('Location: ../admin/test_results.php?id=' . (int) $pdo->lastInsertId() . '&new=1');
 exit;
