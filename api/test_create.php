@@ -52,10 +52,14 @@ if ($login === 'google') {
 }
 $minutes = (int) ($_POST['time_limit'] ?? 0);
 $timeLimit = in_array($minutes, TEST_TIME_CHOICES, true) ? $minutes : null;
+$leaveAction = (int) ($_POST['leave_action'] ?? 0);
+if (!isset(TEST_LEAVE_MODES[$leaveAction])) {
+    $leaveAction = 0;
+}
 $code = test_generate_code($pdo);
 
-$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain, roster_only, time_limit_minutes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain, $rosterOnly, $timeLimit]);
+$pdo->prepare('INSERT INTO tests (quiz_id, code, require_id, pass_mark, google_login, allowed_domain, roster_only, time_limit_minutes, leave_action) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute([$quizId, $code, $requireId, $passMark, $googleLogin, $domain, $rosterOnly, $timeLimit, $leaveAction]);
 
 header('Location: ../admin/test_results.php?id=' . (int) $pdo->lastInsertId() . '&new=1');
 exit;

@@ -78,6 +78,12 @@ function migration_list(): array
             ['add_column', 'test_attempts', 'draft', 'MEDIUMTEXT NULL'],
             ['add_column', 'test_attempts', 'timed_out', 'TINYINT(1) NOT NULL DEFAULT 0'],
         ]],
+        ['id' => '014_test_integrity', 'title' => 'Cheating controls for tests', 'steps' => [
+            ['add_column', 'tests', 'leave_action', 'TINYINT NOT NULL DEFAULT 0'],
+            ['add_column', 'test_attempts', 'leave_count', 'SMALLINT NOT NULL DEFAULT 0'],
+            ['add_column', 'test_attempts', 'submit_reason', 'VARCHAR(10) NULL'],
+            ['create_table', 'test_events', "CREATE TABLE test_events (id BIGINT AUTO_INCREMENT PRIMARY KEY, attempt_id INT NOT NULL, kind VARCHAR(12) NOT NULL, detail VARCHAR(100) NULL, created_at DATETIME NOT NULL, INDEX idx_event_attempt (attempt_id), FOREIGN KEY (attempt_id) REFERENCES test_attempts(id) ON DELETE CASCADE) $t"],
+        ]],
     ];
 }
 

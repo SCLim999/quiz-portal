@@ -10,6 +10,12 @@
   const errorEl = document.getElementById('tb-error');
   const submitBtn = document.getElementById('submit-btn');
   const timerBox = document.getElementById('tb-timer');
+  const leaveAction = parseInt(form.dataset.leaveAction, 10) || 0; // 0 off, 1 warn once then submit, 2 submit at once
+  let leaveCount = parseInt(form.dataset.leaveCount, 10) || 0;
+  let watchPaused = false;
+  let away = false;
+  let awaySince = 0;
+  let unloading = false;
   const timeEl = document.getElementById('tb-time');
   const KEY = 'qp_test_draft_' + attempt;
   let submitting = false;
@@ -112,16 +118,19 @@
   }
 
   // ── submitting ──
-  function submit(auto) {
+  function submit(auto, reason) {
     if (submitting) return;
     errorEl.style.display = 'none';
     const answers = collect();
-    if (!auto) {
+    if (!auto && !reason) {
       const left = total - Object.keys(answers).length;
       const message = left > 0
         ? 'You have not answered ' + left + ' question' + (left === 1 ? '' : 's') + '. Submit anyway? Unanswered questions score 0.'
         : 'Submit your test now? You cannot change your answers afterwards.';
-      if (!window.confirm(message)) return;
+      watchPaused = true; // the browser's own dialog takes focus for a moment: that is not the student leaving
+      const proceed = window.confirm(message);
+      setTimeout(function () { watchPaused = false; }, 700);
+      if (!proceed) return;
     }
 
     submitting = true;
@@ -130,7 +139,8 @@
     fetch('../api/test_submit.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers: answers, auto: !!auto }),
+      body: JSON.stringify({ answers: answers, auto: !!auto && !reason, reason: reason || '' }),
+      keepalive: true,
     })
       .then(function (r) {
         return r.text().then(function (text) {
@@ -164,8 +174,100 @@
         submitBtn.disabled = false;
         submitBtn.textContent = 'Submit test';
         submitting = false;
-        if (auto) setTimeout(function () { submit(true); }, 4000); // time is up: keep trying until the server has the answers
+        if (auto || reason) setTimeout(function () { submit(true, reason); }, 4000); // time is up or the student left: keep trying until the server has the answers
       });
+  }
+
+  // ── cheating controls (only when the teacher turned them on for this test) ──
+  function report(kind, detail) {
+    return fetch('../api/test_event.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: kind, detail: detail || '' }),
+      keepalive: true,
+    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+
+  let toastTimer = null;
+  function toast(message) {
+    let box = document.getElementById('guard-toast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'guard-toast';
+      box.className = 'guard-toast';
+      document.body.appendChild(box);
+    }
+    box.textContent = message;
+    box.style.display = '';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.style.display = 'none'; }, 3500);
+  }
+
+  function showWarning(seconds) {
+    const overlay = document.createElement('div');
+    overlay.className = 'guard-overlay';
+    overlay.innerHTML =
+      '<div class="guard-box" role="alertdialog" aria-modal="true"><h2>You left the test window</h2>' +
+      '<p>You were away for ' + seconds + ' second' + (seconds === 1 ? '' : 's') + '. This is your <strong>one warning</strong>: if you leave this window again, your test is submitted automatically.</p>' +
+      '<button type="button" class="btn" id="guard-ok">I understand, continue the test</button></div>';
+    document.body.appendChild(overlay);
+    const ok = document.getElementById('guard-ok');
+    ok.addEventListener('click', function () { overlay.remove(); });
+    ok.focus();
+  }
+
+  function leftWindow() {
+    if (leaveAction === 0 || finished || submitting || watchPaused || unloading || away) return;
+    away = true;
+    awaySince = Date.now();
+    leaveCount++;
+    if (leaveAction === 2 || leaveCount >= 2) {
+      report('left', 'test submitted automatically');
+      submit(true, 'left');
+    } else {
+      report('left', 'warning given');
+    }
+  }
+
+  function cameBack() {
+    if (!away) return;
+    away = false;
+    if (finished || submitting) return;
+    const seconds = Math.round((Date.now() - awaySince) / 1000);
+    report('back', seconds + ' s away');
+    if (leaveAction === 1 && leaveCount === 1) showWarning(seconds);
+  }
+
+  if (leaveAction > 0) {
+    document.addEventListener('visibilitychange', function () { if (document.hidden) leftWindow(); else cameBack(); });
+    // Alt+Tab, clicking another window or monitor, or the browser's address bar takes focus without hiding the page
+    window.addEventListener('blur', function () {
+      setTimeout(function () { if (!document.hasFocus()) leftWindow(); }, 400);
+    });
+    window.addEventListener('focus', cameBack);
+    // a refresh or closing the page is not "switching away": it is handled by the unsaved-answers prompt instead
+    window.addEventListener('beforeunload', function () { unloading = true; setTimeout(function () { unloading = false; }, 1500); });
+
+    const last = {};
+    function blocked(kind, detail, message) {
+      const now = Date.now();
+      if (!last[kind] || now - last[kind] > 3000) { last[kind] = now; report(kind, detail); }
+      toast(message);
+    }
+    ['copy', 'cut', 'paste'].forEach(function (type) {
+      document.addEventListener(type, function (e) { e.preventDefault(); blocked(type, '', 'Copying and pasting are switched off during this test.'); });
+    });
+    document.addEventListener('contextmenu', function (e) { e.preventDefault(); blocked('menu', '', 'Right-click is switched off during this test.'); });
+    window.addEventListener('beforeprint', function () { blocked('print', '', 'Printing is not allowed during this test.'); });
+    document.addEventListener('keydown', function (e) {
+      const k = (e.key || '').toLowerCase();
+      const ctrl = e.ctrlKey || e.metaKey;
+      const isBlocked = (ctrl && ['c', 'v', 'x', 'a', 'p', 's', 'u'].indexOf(k) !== -1) || e.key === 'F12' || e.key === 'PrintScreen' ||
+        (ctrl && e.shiftKey && ['i', 'j', 'c'].indexOf(k) !== -1);
+      if (!isBlocked) return;
+      e.preventDefault();
+      blocked(ctrl && k === 'p' ? 'print' : 'key', (ctrl ? 'Ctrl+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.key || ''), 'That key is switched off during this test.');
+    });
   }
 
   submitBtn.addEventListener('click', function () { submit(false); });

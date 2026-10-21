@@ -20,7 +20,7 @@ if ($attemptId === 0) {
 }
 
 $stmt = $pdo->prepare(
-    'SELECT a.*, t.code, t.pass_mark, t.status AS test_status, t.quiz_id, t.time_limit_minutes, q.title
+    'SELECT a.*, t.code, t.pass_mark, t.status AS test_status, t.quiz_id, t.time_limit_minutes, t.leave_action, q.title
      FROM test_attempts a JOIN tests t ON t.id = a.test_id JOIN quizzes q ON q.id = t.quiz_id WHERE a.id = ?'
 );
 $stmt->execute([$attemptId]);
@@ -70,7 +70,7 @@ foreach ($answers as $a) {
 <link rel="stylesheet" href="../assets/style.css?v=<?= asset_v('assets/style.css') ?>">
 <link rel="stylesheet" href="../assets/test.css?v=<?= asset_v('assets/test.css') ?>">
 </head>
-<body class="test-page">
+<body class="test-page<?= !$submitted && (int) $attempt['leave_action'] > 0 ? ' test-secure' : '' ?>">
 <div class="test-wrap">
   <header class="test-head card">
     <div class="th-kicker">Test</div>
@@ -78,6 +78,17 @@ foreach ($answers as $a) {
     <p class="th-who"><?= htmlspecialchars($attempt['name']) ?><?= ($attempt['student_id'] ?? $attempt['email']) ? ' &middot; ' . htmlspecialchars((string) ($attempt['student_id'] ?? $attempt['email'])) : '' ?></p>
     <?php if (!$submitted && $questions && $limitMinutes !== null): ?>
       <p class="time-note"><strong>Time limit: <?= (int) $limitMinutes ?> minutes.</strong> Your time started when you opened the test and cannot be paused. The test is submitted for you when the time is up, so keep an eye on the timer at the bottom.</p>
+    <?php endif; ?>
+    <?php if (!$submitted && $questions && (int) $attempt['leave_action'] > 0): ?>
+      <div class="guard-note">
+        <strong>This test is monitored.</strong>
+        <?php if ((int) $attempt['leave_action'] === 2): ?>
+          If you leave this window, for example by switching tab, minimising the browser, pressing Alt+Tab or opening another app, <strong>your test is submitted automatically</strong> with the answers you have so far.
+        <?php else: ?>
+          If you leave this window, for example by switching tab, minimising the browser, pressing Alt+Tab or opening another app, you get <strong>one warning</strong>. The second time, <strong>your test is submitted automatically</strong>.
+        <?php endif; ?>
+        Copying, pasting, right-clicking and printing are switched off, and your teacher can see each time you leave the window.
+      </div>
     <?php endif; ?>
     <?php if (!$submitted && $questions): ?>
       <p class="hint">Answer every question, then press <strong>Submit test</strong> at the bottom. You will see your mark, the correct answers and feedback straight away. You can only submit once.</p>
@@ -96,7 +107,7 @@ foreach ($answers as $a) {
         <span class="grade-badge grade-<?= strtolower($grade['letter']) ?>">Grade <?= $grade['letter'] ?></span>
         <span class="pill <?= $grade['passed'] ? 'pill-done' : 'pill-low' ?>"><?= $grade['passed'] ? 'Pass' : 'Not yet passed' ?></span>
       </div>
-      <p class="rc-meta"><?= (int) $attempt['score'] ?> correct &middot; <?= $wrong ?> incorrect &middot; <?= $blank ?> not answered<?= (int) $attempt['timed_out'] === 1 ? '<br><strong>The time limit ran out, so the test was submitted automatically.</strong>' : '' ?><?= $limitMinutes !== null ? '<br>Time taken: ' . test_format_duration((int) (strtotime($attempt['submitted_at']) - strtotime($attempt['started_at']))) . ' of ' . (int) $limitMinutes . ' minutes' : '' ?><br>Pass mark: <?= (int) $attempt['pass_mark'] ?>% &middot; Submitted <?= htmlspecialchars(date('d M Y, H:i', strtotime($attempt['submitted_at']))) ?></p>
+      <p class="rc-meta"><?= (int) $attempt['score'] ?> correct &middot; <?= $wrong ?> incorrect &middot; <?= $blank ?> not answered<?= (int) $attempt['timed_out'] === 1 ? '<br><strong>The time limit ran out, so the test was submitted automatically.</strong>' : '' ?><?= $attempt['submit_reason'] === 'left' ? '<br><strong>You left the test window, so the test was submitted automatically.</strong>' : '' ?><?= $limitMinutes !== null ? '<br>Time taken: ' . test_format_duration((int) (strtotime($attempt['submitted_at']) - strtotime($attempt['started_at']))) . ' of ' . (int) $limitMinutes . ' minutes' : '' ?><br>Pass mark: <?= (int) $attempt['pass_mark'] ?>% &middot; Submitted <?= htmlspecialchars(date('d M Y, H:i', strtotime($attempt['submitted_at']))) ?></p>
     </div>
   </section>
   <div class="result-actions">
@@ -111,7 +122,7 @@ foreach ($answers as $a) {
   <p><a class="btn btn-secondary btn-sm" href="../play/leave.php">Back</a></p></section>
 
 <?php else: ?>
-  <form id="test-form" data-attempt="<?= (int) $attempt['id'] ?>" data-total="<?= count($questions) ?>" data-seconds-left="<?= $secondsLeft === null ? '' : (int) $secondsLeft ?>" data-draft="<?= htmlspecialchars((string) ($attempt['draft'] ?? '')) ?>" autocomplete="off">
+  <form id="test-form" data-attempt="<?= (int) $attempt['id'] ?>" data-total="<?= count($questions) ?>" data-seconds-left="<?= $secondsLeft === null ? '' : (int) $secondsLeft ?>" data-leave-action="<?= (int) $attempt['leave_action'] ?>" data-leave-count="<?= (int) $attempt['leave_count'] ?>" data-draft="<?= htmlspecialchars((string) ($attempt['draft'] ?? '')) ?>" autocomplete="off">
     <?php foreach ($questions as $i => $q):
         $multi = ($q['type'] ?? 'mcq') === 'multi';
         $letters = ($q['type'] ?? 'mcq') === 'tf' ? ['a', 'b'] : ['a', 'b', 'c', 'd']; ?>

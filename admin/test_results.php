@@ -20,7 +20,19 @@ unset($_SESSION['flash']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_valid()) {
     $action = (string) ($_POST['action'] ?? '');
-    if ($action === 'timelimit') {
+    if ($action === 'leave') {
+        $mode = (int) ($_POST['mode'] ?? -1);
+        if (!isset(TEST_LEAVE_MODES[$mode])) {
+            $_SESSION['flash'] = ['error', 'Choose one of the listed options.'];
+        } else {
+            $pdo->prepare('UPDATE tests SET leave_action = ? WHERE id = ?')->execute([$mode, $testId]);
+            $_SESSION['flash'] = ['success', $mode === 0 ? 'Monitoring is off: leaving the window does nothing.' : 'Saved: ' . TEST_LEAVE_MODES[$mode] . ' when a student leaves the test window.'];
+        }
+    } elseif ($action === 'reset_attempt') {
+        $stmt = $pdo->prepare('DELETE FROM test_attempts WHERE id = ? AND test_id = ?');
+        $stmt->execute([(int) ($_POST['attempt_id'] ?? 0), $testId]);
+        $_SESSION['flash'] = [$stmt->rowCount() ? 'success' : 'error', $stmt->rowCount() ? 'That student\'s attempt was deleted. They can open the test again and start from scratch.' : 'Attempt not found.'];
+    } elseif ($action === 'timelimit') {
         $minutes = (int) ($_POST['minutes'] ?? 0);
         if ($minutes !== 0 && !in_array($minutes, TEST_TIME_CHOICES, true)) {
             $_SESSION['flash'] = ['error', 'Choose one of the listed times.'];
@@ -74,6 +86,13 @@ $stmt->execute([$testId]);
 $attempts = $stmt->fetchAll();
 
 $passMark = (int) $test['pass_mark'];
+$eventCounts = [];
+if ($attempts) {
+    $evStmt = $pdo->query('SELECT attempt_id, kind, COUNT(*) AS n FROM test_events WHERE attempt_id IN (' . implode(',', array_map('intval', array_column($attempts, 'id'))) . ') GROUP BY attempt_id, kind');
+    foreach ($evStmt as $ev) {
+        $eventCounts[(int) $ev['attempt_id']][$ev['kind']] = (int) $ev['n'];
+    }
+}
 $done = array_values(array_filter($attempts, fn($a) => $a['submitted_at'] !== null));
 $pcts = array_map(fn($a) => test_grade((int) $a['score'], (int) $a['total'], $passMark)['pct'], $done);
 $passed = count(array_filter($done, fn($a) => test_grade((int) $a['score'], (int) $a['total'], $passMark)['passed']));
@@ -114,6 +133,19 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
   </div>
 
   <?php if ($flash): ?><p class="<?= $flash[0] === 'success' ? 'success' : 'error' ?>"><?= htmlspecialchars($flash[1]) ?></p><?php endif; ?>
+
+  <div class="card guard-card" style="margin-bottom:18px;">
+    <strong>Cheating controls</strong>
+    <form method="post" class="time-form">
+      <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+      <input type="hidden" name="action" value="leave">
+      <label>If a student leaves the test window
+        <select name="mode"><?php foreach (TEST_LEAVE_MODES as $lv => $lvLabel): ?><option value="<?= $lv ?>"<?= (int) $test['leave_action'] === $lv ? ' selected' : '' ?>><?= htmlspecialchars($lvLabel) ?></option><?php endforeach; ?></select>
+      </label>
+      <button type="submit" class="btn btn-sm">Save</button>
+    </form>
+    <p class="muted-left">"Leaving" means switching tab, minimising the browser, pressing Alt+Tab, or clicking into another window or app. Their answers so far are marked and submitted automatically. While a monitored test runs, copying, pasting, right-click, printing and developer-tool keys are switched off, and every time a student leaves or tries one of these is recorded below. These controls make cheating much harder but cannot see another device or person, so they work best together with a time limit. If a student's test ended by accident, use <em>Reset</em> beside their name to let them start again.</p>
+  </div>
 
   <?php $limit = test_time_limit_minutes($test); ?>
   <div class="card time-card" style="margin-bottom:18px;">
@@ -224,7 +256,7 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
   <?php else: ?>
     <div class="card" style="padding:0;overflow-x:auto;">
       <table class="data-table">
-        <thead><tr><th>Name</th><th>Student ID / email</th><th class="num">Score</th><th class="num">Mark</th><th>Grade</th><th>Result</th><th>Time</th><th>Submitted</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Student ID / email</th><th class="num">Score</th><th class="num">Mark</th><th>Grade</th><th>Result</th><th>Time</th><th>Focus</th><th>Submitted</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($attempts as $a):
             $isDone = $a['submitted_at'] !== null;
@@ -237,8 +269,9 @@ $joinUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . layout_base() . '/j/' . $te
             <td><?= $isDone ? '<span class="grade-badge grade-' . strtolower($g['letter']) . '">' . $g['letter'] . '</span>' : '–' ?></td>
             <td><?= $isDone ? '<span class="pill ' . ($g['passed'] ? 'pill-done' : 'pill-low') . '">' . ($g['passed'] ? 'Pass' : 'Fail') . '</span>' : '<span class="pill pill-open">In progress</span>' ?></td>
             <td style="white-space:nowrap"><?php if ($isDone): ?><?= test_format_duration((int) (strtotime($a['submitted_at']) - strtotime($a['started_at']))) ?><?= (int) $a['timed_out'] === 1 ? ' <span class="pill pill-low">Time up</span>' : '' ?><?php elseif ($limit !== null): ?><?php $leftSec = max(0, (int) test_attempt_deadline($a, $test) - time()); ?>left <?= test_format_duration($leftSec) ?><?php else: ?>&ndash;<?php endif; ?></td>
+            <td style="white-space:nowrap"><?php $ev = $eventCounts[(int) $a['id']] ?? []; $tries = array_sum(array_intersect_key($ev, array_flip(['copy', 'cut', 'paste', 'menu', 'print', 'key']))); ?><?= (int) $a['leave_count'] > 0 ? '<span class="pill pill-open">Left window ' . (int) $a['leave_count'] . '&times;</span> ' : '' ?><?= $a['submit_reason'] === 'left' ? '<span class="pill pill-low">Auto-submitted</span> ' : '' ?><?= $tries > 0 ? '<span class="pill pill-open">' . $tries . ' blocked tr' . ($tries === 1 ? 'y' : 'ies') . '</span>' : '' ?><?= (int) $a['leave_count'] === 0 && $tries === 0 && $a['submit_reason'] !== 'left' ? '<span class="muted-left" style="margin:0">&ndash;</span>' : '' ?></td>
             <td><?= $isDone ? htmlspecialchars(date('d M, H:i', strtotime($a['submitted_at']))) : 'Started ' . htmlspecialchars(date('H:i', strtotime($a['started_at']))) ?></td>
-            <td><?= $isDone ? '<a class="btn btn-secondary btn-sm" href="test_attempt.php?id=' . (int) $a['id'] . '">View</a>' : '' ?></td>
+            <td style="white-space:nowrap"><?= $isDone ? '<a class="btn btn-secondary btn-sm" href="test_attempt.php?id=' . (int) $a['id'] . '">View</a> ' : '' ?><form method="post" style="display:inline" onsubmit="return confirm('Delete this attempt so the student can start the test again? Their answers and result are removed.');"><input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="action" value="reset_attempt"><input type="hidden" name="attempt_id" value="<?= (int) $a['id'] ?>"><button type="submit" class="btn btn-secondary btn-sm" title="Delete this attempt so the student can start again">Reset</button></form></td>
           </tr>
         <?php endforeach; ?>
         </tbody>

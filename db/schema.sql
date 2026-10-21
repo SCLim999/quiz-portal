@@ -123,6 +123,7 @@ CREATE TABLE tests (
   roster_only TINYINT(1) NOT NULL DEFAULT 0,
   restricted TINYINT(1) NOT NULL DEFAULT 0,
   time_limit_minutes SMALLINT NULL,
+  leave_action TINYINT NOT NULL DEFAULT 0,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
@@ -140,6 +141,8 @@ CREATE TABLE test_attempts (
   total INT NOT NULL DEFAULT 0,
   draft MEDIUMTEXT NULL,
   timed_out TINYINT(1) NOT NULL DEFAULT 0,
+  leave_count SMALLINT NOT NULL DEFAULT 0,
+  submit_reason VARCHAR(10) NULL,
   UNIQUE KEY uniq_student_per_test (test_id, student_id),
   UNIQUE KEY uniq_email_per_test (test_id, email),
   FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE
@@ -180,4 +183,14 @@ CREATE TABLE test_students (
   student_id VARCHAR(20) NOT NULL,
   PRIMARY KEY (test_id, student_id),
   FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE test_events (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  attempt_id INT NOT NULL,
+  kind VARCHAR(12) NOT NULL,
+  detail VARCHAR(100) NULL,
+  created_at DATETIME NOT NULL,
+  INDEX idx_event_attempt (attempt_id),
+  FOREIGN KEY (attempt_id) REFERENCES test_attempts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

@@ -253,7 +253,7 @@ function test_format_duration(int $seconds): string
  * Marks an attempt from the given answers and stores the result. $attempt needs id and quiz_id.
  * Returns false if it had already been submitted (nothing is changed then).
  */
-function test_mark_attempt(PDO $pdo, array $attempt, array $given, bool $timedOut, ?string $submittedAt = null): bool
+function test_mark_attempt(PDO $pdo, array $attempt, array $given, bool $timedOut, ?string $submittedAt = null, ?string $reason = null): bool
 {
     $stmt = $pdo->prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY order_index');
     $stmt->execute([$attempt['quiz_id']]);
@@ -283,8 +283,8 @@ function test_mark_attempt(PDO $pdo, array $attempt, array $given, bool $timedOu
                 ($q['explanation'] ?? '') !== '' ? $q['explanation'] : null,
             ]);
         }
-        $pdo->prepare('UPDATE test_attempts SET submitted_at = ?, score = ?, total = ?, timed_out = ?, draft = NULL WHERE id = ?')
-            ->execute([$submittedAt ?? date('Y-m-d H:i:s'), $score, count($questions), $timedOut ? 1 : 0, $attempt['id']]);
+        $pdo->prepare('UPDATE test_attempts SET submitted_at = ?, score = ?, total = ?, timed_out = ?, submit_reason = ?, draft = NULL WHERE id = ?')
+            ->execute([$submittedAt ?? date('Y-m-d H:i:s'), $score, count($questions), $timedOut ? 1 : 0, $reason ?? ($timedOut ? 'time' : null), $attempt['id']]);
         $pdo->commit();
         return true;
     } catch (Throwable $e) {
@@ -312,7 +312,7 @@ function test_expire_attempts(PDO $pdo, array $test): int
         $a['quiz_id'] = $test['quiz_id'];
         $deadline = test_attempt_deadline($a, $test);
         try {
-            if (test_mark_attempt($pdo, $a, test_clean_draft(json_decode((string) $a['draft'], true)), true, date('Y-m-d H:i:s', (int) $deadline))) {
+            if (test_mark_attempt($pdo, $a, test_clean_draft(json_decode((string) $a['draft'], true)), true, date('Y-m-d H:i:s', (int) $deadline), 'time')) {
                 $done++;
             }
         } catch (Throwable $e) {
@@ -320,4 +320,36 @@ function test_expire_attempts(PDO $pdo, array $test): int
         }
     }
     return $done;
+}
+
+// ───────────────────────── cheating controls ─────────────────────────
+
+// What happens when a student leaves the test window (minimises it, switches tab, Alt+Tab to another app).
+const TEST_LEAVE_MODES = [
+    0 => 'Nothing (the test is not monitored)',
+    1 => 'Warn once, then submit the test',
+    2 => 'Submit the test immediately',
+];
+
+// Things the student's page reports, and how they are shown to the teacher.
+const TEST_EVENT_LABELS = [
+    'left' => 'Left the test window',
+    'back' => 'Came back',
+    'copy' => 'Tried to copy',
+    'cut' => 'Tried to cut',
+    'paste' => 'Tried to paste',
+    'menu' => 'Right-clicked',
+    'print' => 'Tried to print',
+    'key' => 'Pressed a blocked key',
+];
+
+/** Records something that happened during a test (the clock used is PHP's, like the deadline). */
+function test_log_event(PDO $pdo, int $attemptId, string $kind, ?string $detail = null): void
+{
+    try {
+        $pdo->prepare('INSERT INTO test_events (attempt_id, kind, detail, created_at) VALUES (?, ?, ?, ?)')
+            ->execute([$attemptId, $kind, $detail === null ? null : mb_substr($detail, 0, 100), date('Y-m-d H:i:s')]);
+    } catch (Throwable $e) {
+        // never let a log problem disturb a student's test
+    }
 }
